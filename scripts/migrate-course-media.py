@@ -31,6 +31,7 @@ command line, so it does not land in shell history.
 """
 import argparse
 import hashlib
+import html
 import json
 import mimetypes
 import os
@@ -130,8 +131,9 @@ class WordPress:
 
 
 def norm(title):
-    """A title as comparable text: no case, '&' as 'and', no punctuation or extra spaces."""
-    text = title.casefold().replace("&", " and ")
+    """A title as comparable text: HTML entities undone, no case, '&' as 'and', no punctuation or extra spaces."""
+    # WordPress stores "&" in a title as "&amp;" (and a quote as "&#8217;"), so undo that first.
+    text = html.unescape(title).casefold().replace("&", " and ")
     return " ".join(re.sub(r"[^\w\s]", " ", text).split())
 
 
