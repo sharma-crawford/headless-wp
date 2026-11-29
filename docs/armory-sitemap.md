@@ -40,7 +40,7 @@ plans and enrollment can gate these courses once they are real programs.
 
 ## Status snapshot, 2026-11-27
 
-Merged to `main`: PRs #72 to #94. Phase 2b is in review (#95).
+Merged to `main`: PRs #72 to #102 (Phase 2b and the Castle review: header, labels, shared frame, covers, next-stop cards, programme page as the generic room).
 
 ### The site now
 
@@ -64,7 +64,7 @@ staff paths by role) on every page, including the static immigration pages. `/ca
 | 2. Library is the catalogue | **Done** | Library has the catalogue's cards, covers, topics, filters and search; redirects; header is Castle, Library (#82, #83). The nine hardcoded courses stay listed until Phase 3 removes them |
 | 3. Room themes from WordPress | **Partly done** | Theme setting per programme and a themed frame (#84). Not done: one generic room that replaces the nine bespoke ones, and `/study/<slug>` redirecting |
 | 4. Content leaves the repo | **Built, not run** | Study mode for quizzes (#85), whole songs by direct upload (#86), widgets by key (#87), song player and `/media/<id>` (#88), migration script (#89). Not done: moving the files to production, rooms on WordPress quizzes, deletions |
-| 5. Progress, sign-up, enrollment | **Mostly built** | Self-completion (#90), emails and password pages (#91), room answers saved to WordPress quizzes (#92). Not confirmed: Reports for these courses |
+| 5. Progress, sign-up, enrollment | **Mostly built** | Self-completion (#90), emails and password pages (#91), room answers saved to WordPress quizzes (#92). Reports checked in the code: they list every programme (`pcle_program`) and count modules, sessions and quiz attempts, so these courses are in them; learners only show progress once the plugin is deployed and they are enrolled |
 | 6. Plans and payment | **Not started** | Last, as agreed |
 
 ### Not true yet
@@ -340,7 +340,7 @@ immigration resources are split three ways, and the same thing has five names.
   password?" (`/forgot-password`) and the page the link opens (`/reset-password`),
   and the sign-in page says the email address works. Sign-up is still by invitation
   (decided: payment last).
-- Reports include these courses.
+- Reports include these courses. **Checked by reading `includes/reports.php`:** it is generic over programmes, with no filter that would leave them out. Not run against production.
 
 ### Phase 6: Plans and payment (last, as agreed) [not started]
 - Per-program access and price set in the builder (the fields exist; price is a label today).
