@@ -57,3 +57,15 @@ Open a lesson as a learner: the pictures and songs load through the app's
 `/media/<id>` route. Then the files in `course-assets/` are no longer needed by
 the rooms that read WordPress. **Deleting them is a separate step and is not
 done by this script.**
+
+## Pictures are off by default (2026-11-29)
+
+The first live run attached pictures to Contracts, Criminal Law, Torts and Property, and each
+lesson then showed its picture twice: the imported lesson already carries its picture inside a
+preserved block, which the builder cannot edit, and the script added a second copy at the end.
+
+- The script no longer attaches pictures unless you pass `--include-art`. Songs are unaffected.
+- To take back out what was added, run it with `--undo-art` (a dry run first, then `--apply`). It reads
+  the state file, removes only those `[[media:N]]` lines, and deletes nothing from WordPress.
+- Replacing the old pictures properly means editing the lesson's HTML at its source. That is a
+  Phase 4 step and is not done yet.
