@@ -69,3 +69,19 @@ preserved block, which the builder cannot edit, and the script added a second co
   the state file, removes only those `[[media:N]]` lines, and deletes nothing from WordPress.
 - Replacing the old pictures properly means editing the lesson's HTML at its source. That is a
   Phase 4 step and is not done yet.
+
+## Rewriting the lessons (Phase 4, step 1)
+
+The imported lessons are a raw dump of the course data. `scripts/rewrite-lessons.py` writes
+each one again, from the course's own `study-data.json`, in the builder's own markup:
+"In 30 seconds", "The rules", "The scene" (with the chapter's picture) and "Work the problem"
+(the analysis behind a "Reveal model answer"). Contracts only so far.
+
+- Dry run by default; `--show N` prints lesson N as it is now and as it would be.
+- `--apply` saves each lesson's current body to `scripts/.rewrite-lessons.backup.json` first, only
+  replaces a body that still looks like the import (never one an author edited), deletes nothing,
+  and can be run again.
+- It reuses pictures the migration script already uploaded (by checksum) and leaves out any that
+  were not uploaded.
+- Tested on a local WordPress: dry run, apply, second run (no change), and the page as a learner sees it.
+- **Not run on production.** Look at the local result and at `--show 1` first.
