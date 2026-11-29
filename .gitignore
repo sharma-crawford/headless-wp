@@ -20,3 +20,4 @@ apps/web/.playwright/
 
 # Resumable state for scripts/migrate-course-media.py (media ids on one WordPress)
 scripts/.migrate-course-media.state.json
+scripts/.rewrite-lessons.backup.json
