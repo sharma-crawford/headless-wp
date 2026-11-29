@@ -129,6 +129,12 @@ class WordPress:
         )
 
 
+def norm(title):
+    """A title as comparable text: no case, '&' as 'and', no punctuation or extra spaces."""
+    text = title.casefold().replace("&", " and ")
+    return " ".join(re.sub(r"[^\w\s]", " ", text).split())
+
+
 def modules_by_title(tree):
     """Title -> module id, over a programme's tree. A repeated title is ambiguous and left out."""
     seen, ambiguous = {}, set()
@@ -136,14 +142,14 @@ def modules_by_title(tree):
     def walk(node):
         for child in node.get("children") or []:
             if child.get("type") == "pcle_module":
-                title = child["title"]
-                if title in seen:
-                    ambiguous.add(title)
-                seen[title] = int(child["id"])
+                key = norm(child["title"])
+                if key in seen:
+                    ambiguous.add(key)
+                seen[key] = (int(child["id"]), child["title"])
             walk(child)
 
     walk(tree)
-    return {title: id_ for title, id_ in seen.items() if title not in ambiguous}, ambiguous
+    return {key: value for key, value in seen.items() if key not in ambiguous}, ambiguous
 
 
 def build_plan(subject, assets):
@@ -232,15 +238,20 @@ def main():
         print(f"== {subject}  (programme {program_id}: {tree.get('title')!r})")
         placed = []
         for title, kind, label, file in items:
-            if title in modules:
-                placed.append((modules[title], title, kind, label, file))
+            key = norm(title)
+            if key in modules:
+                placed.append((modules[key][0], title, kind, label, file))
             else:
-                reason = "title appears more than once" if title in ambiguous else "no module with that title"
+                reason = "title appears more than once" if key in ambiguous else "no module with that title"
                 missing.append((f"{kind} {label}: {reason} ({title!r})",))
         size = sum(f.stat().st_size for *_, f in placed)
         print(f"   {len(placed)} files to place, {human(size)}; {len(missing)} not placed")
         for entry in missing:
             print("   NOT PLACED:", entry[0])
+        if any("no module with that title" in entry[0] for entry in missing):
+            print("   Modules WordPress has for this programme:")
+            for _, name in sorted(modules.values()):
+                print(f"     {name!r}")
         grand["files"] += len(placed)
         grand["bytes"] += size
         grand["unplaced"] += len(missing)
