@@ -4,7 +4,7 @@ import CatalogueBrowser from "@/components/catalogue/catalogue-browser";
 import CatalogueCard from "@/components/catalogue/catalogue-card";
 import { PageCode } from "@/components/screen-code";
 import { isAuthenticated } from "@/lib/auth";
-import { codeCourses, soonestLive } from "@/lib/library";
+import { libraryPrograms, soonestLive } from "@/lib/library";
 import { armoryAccount } from "@/lib/navigation";
 import { trainingSummary } from "@/lib/training-summary";
 import type { LibraryProgram } from "@/lib/types";
@@ -31,7 +31,7 @@ export default async function CastlePage() {
   const enrolled = new Set(training.status === "fulfilled" ? training.value.programs.map((item) => item.id) : []);
   const published = catalogue.status === "fulfilled" ? catalogue.value : { programs: [], topics: [] };
 
-  const programs: LibraryProgram[] = [...published.programs, ...codeCourses()];
+  const programs: LibraryProgram[] = libraryPrograms(published.programs);
   const topics = [...published.topics];
   for (const program of programs) {
     for (const topic of program.topics) if (!topics.includes(topic)) topics.push(topic);
@@ -52,7 +52,7 @@ export default async function CastlePage() {
    * course for someone new, the next live session, and the newest course. Whatever
    * there is none of (no live session, nothing published yet) is left out.
    */
-  const startHere = codeCourses().find((course) => course.free);
+  const startHere = programs.find((course) => course.free);
   const upcoming = soonestLive(published.programs);
   const newest = [...published.programs].filter((program) => program.id !== upcoming?.id).sort((a, b) => b.id - a.id)[0];
   const stops: [string, LibraryProgram][] = [];

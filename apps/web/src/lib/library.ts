@@ -1,5 +1,6 @@
 import { education, educationHref, freeCourses } from "@/components/castle/education";
 import type { Swatch } from "@/lib/colours";
+import { studyPrograms } from "@/lib/study-courses";
 import type { LibraryProgram } from "@/lib/types";
 
 /** The programme whose next live session is soonest and still ahead, or undefined. */
@@ -74,4 +75,39 @@ export function codeCourses(): LibraryProgram[] {
       note: free ? "Interactive course" : "Interactive course room",
     } as LibraryProgram;
   });
+}
+
+/** The WordPress programme each code course has become: id -> the code course's path. */
+const programmeOf: Record<number, string> = {
+  ...Object.fromEntries(Object.entries(studyPrograms).map(([subject, id]) => [id, `/what-like-its-hard/${subject}`])),
+  163: "/immigration-101",
+};
+
+/**
+ * Everything the Library lists: the published programmes, plus the code courses
+ * that are not in WordPress yet. A course that has a published programme is
+ * listed once, as the programme, and takes the picture, colour and Free mark the
+ * code card had, so moving a course to WordPress does not list it twice.
+ */
+export function libraryPrograms(published: LibraryProgram[]): LibraryProgram[] {
+  const moved = new Set<string>();
+  const programs = published.map((program) => {
+    const path = programmeOf[program.id];
+    if (!path) return program;
+    moved.add(path);
+    return {
+      ...program,
+      cover: program.cover ?? covers[path] ?? null,
+      color: program.color ?? colours[path] ?? null,
+      free: freeCourses.includes(path) || program.free,
+    } as LibraryProgram;
+  });
+
+  return [...programs, ...codeCourses().filter((course) => !moved.has(pathOf(course)))];
+}
+
+/** A code course's path, from its address ("/study/x" is "/what-like-its-hard/x"). */
+function pathOf(course: LibraryProgram): string {
+  const href = course.href ?? "";
+  return href.startsWith("/study/") ? href.replace("/study/", "/what-like-its-hard/") : education.find((item) => educationHref(item.path) === href)?.path ?? href;
 }
