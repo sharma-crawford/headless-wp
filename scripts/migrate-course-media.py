@@ -37,6 +37,7 @@ import mimetypes
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -91,17 +92,31 @@ class WordPress:
         )["token"]
 
     def _request(self, method, route, body=None, headers=None, auth=True):
-        request = urllib.request.Request(self.api + route, data=body, method=method)
-        for name, value in (headers or {}).items():
-            request.add_header(name, value)
-        if auth:
-            request.add_header("Authorization", "Bearer " + self.token)
-        try:
-            with urllib.request.urlopen(request, timeout=300) as response:
-                return json.loads(response.read().decode())
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")[:400]
-            raise SystemExit(f"WordPress refused {method} {route}: {error.code} {detail}")
+        # A read or a PATCH is safe to repeat, so a slow or briefly failing server is
+        # waited out. An upload is never repeated here: it could attach a file twice.
+        attempts = 4 if method in ("GET", "PATCH") else 1
+        for attempt in range(1, attempts + 1):
+            request = urllib.request.Request(self.api + route, data=body, method=method)
+            for name, value in (headers or {}).items():
+                request.add_header(name, value)
+            if auth:
+                request.add_header("Authorization", "Bearer " + self.token)
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response:
+                    return json.loads(response.read().decode())
+            except urllib.error.HTTPError as error:
+                if error.code >= 500 and attempt < attempts:
+                    print(f"   (server said {error.code}; trying again)", flush=True)
+                    time.sleep(attempt * 3)
+                    continue
+                detail = error.read().decode(errors="replace")[:400]
+                raise SystemExit(f"WordPress refused {method} {route}: {error.code} {detail}")
+            except (TimeoutError, OSError) as error:
+                if attempt < attempts:
+                    print(f"   (no answer from the server: {error}; trying again)", flush=True)
+                    time.sleep(attempt * 3)
+                    continue
+                raise SystemExit(f"No answer from WordPress for {method} {route}: {error}")
 
     def _post_json(self, route, data, auth=True):
         return self._request("POST", route, json.dumps(data).encode(), {"Content-Type": "application/json"}, auth)
