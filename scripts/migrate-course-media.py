@@ -194,8 +194,38 @@ def build_plan(subject, assets):
     return items, missing
 
 
+def without_tokens(body, tokens):
+    """The body with each given `[[media:N]]` line removed, and nothing else changed."""
+    kept = [line for line in body.split("\n") if line.strip() not in tokens]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+
 def human(n):
     return f"{n / 1_000_000:.1f} MB"
+
+
+def undo_art(wp, args, state, tree, modules, items):
+    """Takes the picture lines this script added back out of the modules' bodies."""
+    by_module = {}
+    for title, kind, label, file in items:
+        key = norm(title)
+        entry = state.get(f"{args.wp}|{hashlib.sha256(file.read_bytes()).hexdigest()}")
+        if kind == "art" and key in modules and entry:
+            by_module.setdefault(modules[key][0], []).append(entry["token"])
+
+    print(f"== {tree.get('title')}: {sum(len(t) for t in by_module.values())} picture line(s) in {len(by_module)} module(s) to take out")
+    for module_id, tokens in by_module.items():
+        node = wp.get(f"/platform-cle/v1/authoring/nodes/{module_id}")
+        body = node.get("body", "")
+        present = [token for token in tokens if token in body]
+        if not present:
+            continue
+        if not node.get("editable", True):
+            sys.exit(f"Module {module_id} cannot be edited as text; stopped before changing it.")
+        if args.apply:
+            wp.patch(f"/platform-cle/v1/authoring/nodes/{module_id}", {"body": without_tokens(body, set(present))})
+        print(f"   module {module_id}: {'removed' if args.apply else 'would remove'} {', '.join(present)}")
+    print()
 
 
 def main():
@@ -206,7 +236,19 @@ def main():
     parser.add_argument("--only", choices=sorted(PROGRAMS), action="append", help="One course (repeatable). Default: all nine.")
     parser.add_argument("--program", action="append", default=[], metavar="SUBJECT=ID", help="Override a programme id.")
     parser.add_argument("--state", default=str(REPO / "scripts/.migrate-course-media.state.json"))
-    parser.add_argument("--apply", action="store_true", help="Actually upload. Without it, nothing is written.")
+    parser.add_argument("--apply", action="store_true", help="Actually write. Without it, nothing is written.")
+    parser.add_argument(
+        "--include-art",
+        action="store_true",
+        help="Also attach pictures. Off by default: the imported lessons already show their pictures "
+        "inside a preserved block, so attaching them again shows each one twice.",
+    )
+    parser.add_argument(
+        "--undo-art",
+        action="store_true",
+        help="Remove the picture lines this script added earlier (read from the state file). "
+        "Touches nothing else and deletes no file from WordPress.",
+    )
     args = parser.parse_args()
 
     password = os.environ.get("WP_PASSWORD")
@@ -236,6 +278,12 @@ def main():
         tree = wp.get(f"/platform-cle/v1/authoring/programs/{program_id}/tree")
         modules, ambiguous = modules_by_title(tree)
         items, missing = build_plan(subject, assets)
+        if args.undo_art:
+            undo_art(wp, args, state, tree, modules, items)
+            continue
+        if not args.include_art:
+            items = [item for item in items if item[1] != "art"]
+            missing = [entry for entry in missing if not entry[0].startswith("art ")]
 
         print(f"== {subject}  (programme {program_id}: {tree.get('title')!r})")
         placed = []
