@@ -81,12 +81,29 @@ def lesson_body(section, picture=None):
 
     if hypo:
         parts += ["## Work the problem", line(hypo[0])]
+        # One "! " line is ONE "Reveal model answer". (Two "! " lines are read back as this same
+        # single line, and a blank line between them would make two boxes.)
+        answer = ""
         if len(hypo) > 1:
-            parts.append("! " + line(hypo[1]))
+            answer = "**Analysis.** " + line(hypo[1])
         if len(hypo) > 2:
-            parts.append("! Changed fact: " + line(hypo[2]))
+            answer += " **Changed fact.** " + line(hypo[2])
+        if answer:
+            parts.append("! " + answer)
 
     return "\n\n".join(parts).strip()
+
+
+def earlier_body(section, picture=None):
+    """The shape this script wrote first: two separate answer boxes. Recognised so it can be replaced."""
+    hypo = list(section.get("hypo") or [])
+    current = lesson_body(section, picture)
+    if len(hypo) < 2:
+        return current
+    tail = "\n\n".join(
+        ["! " + line(hypo[1])] + (["! Changed fact: " + line(hypo[2])] if len(hypo) > 2 else [])
+    )
+    return current.split("\n\n! **Analysis.**")[0] + "\n\n" + tail
 
 
 def still_the_import(body, tokens):
@@ -160,7 +177,8 @@ def main():
         if old_body.strip() == new_body.strip():
             print(f"   same {label}")
             continue
-        if not still_the_import(old_body, own_tokens) and old_body.strip() != new_body.strip():
+        ours = old_body.strip() == earlier_body(section, picture).strip()
+        if not ours and not still_the_import(old_body, own_tokens) and old_body.strip() != new_body.strip():
             print(f"   SKIP {label}: the body has been edited since the import; left alone")
             skipped += 1
             continue
