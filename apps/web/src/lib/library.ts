@@ -1,4 +1,5 @@
 import { education, educationHref, freeCourses } from "@/components/castle/education";
+import type { Swatch } from "@/lib/colours";
 import type { LibraryProgram } from "@/lib/types";
 
 /** The programme whose next live session is soonest and still ahead, or undefined. */
@@ -29,6 +30,24 @@ const covers: Record<string, string> = {
   "/immigration-101": "/castle/covers/immigration-101.webp",
 };
 
+/**
+ * The plain cover's colour for each course, taken from the mood of its room, so
+ * the Library is not one block of the same blue while the pictures are missing.
+ * Uses the builder's own swatches; a course with a picture ignores it.
+ */
+const colours: Record<string, Swatch> = {
+  "/what-like-its-hard/business-associations": "amber-strong",
+  "/what-like-its-hard/criminal-procedure": "cobalt-strong",
+  "/what-like-its-hard/evidence": "indigo-strong",
+  "/what-like-its-hard/professional-responsibility": "plum-strong",
+  "/what-like-its-hard/property": "olive-strong",
+  "/what-like-its-hard/criminal-law": "teal-strong",
+  "/what-like-its-hard/contracts": "rust-strong",
+  "/what-like-its-hard/torts": "cyan-strong",
+  "/what-like-its-hard/civil-procedure": "rose-strong",
+  "/immigration-101": "emerald-strong",
+};
+
 export function codeCourses(): LibraryProgram[] {
   const courses = education.filter(
     (item) => item.group === "Doctrinal courses" || freeCourses.includes(item.path)
@@ -42,7 +61,7 @@ export function codeCourses(): LibraryProgram[] {
       title: item.title,
       excerpt: item.description,
       format: "series",
-      color: null,
+      color: colours[item.path] ?? null,
       cover: covers[item.path] ?? null,
       topics: [free ? "Immigration" : "Law school"],
       credits: [],
