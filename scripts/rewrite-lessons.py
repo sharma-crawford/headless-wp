@@ -21,8 +21,7 @@ SAFE BY DEFAULT. Without --apply it reads WordPress and prints what it would wri
   * never deletes a file from WordPress or from the repo;
   * is safe to run again.
 
-Contracts, Torts, Civil Procedure, Property, Criminal Law, Business Associations and Criminal Procedure so far;
-Evidence and Professional Responsibility have their own data shapes and are not built yet.
+All nine law-school courses.
 Needs the Python 3 standard library only. The password is read from WP_PASSWORD.
 
   WP_PASSWORD=... python3 scripts/rewrite-lessons.py --wp http://localhost:8080 --user admin --show 1
@@ -54,6 +53,12 @@ COURSES = {
     "criminal-law": {"program": 524, "data": STUDY / "criminal-law/study-data.json", "shape": "rules_terms"},
     "business-associations": {"program": 179, "data": STUDY / "study-data.json", "shape": "points_trap"},
     "criminal-procedure": {"program": 221, "data": STUDY / "criminal-procedure/study-data.json", "shape": "points_tips"},
+    "evidence": {"program": 275, "data": STUDY / "evidence/study-data.json", "shape": "points_practice"},
+    "professional-responsibility": {
+        "program": 386,
+        "data": STUDY / "professional-responsibility/study-data.json",
+        "shape": "points_practice",
+    },
 }
 
 MARKER = re.compile(r"^(#{1,6} |- |> |! |@ |!\[|\[\[)")
@@ -214,7 +219,38 @@ def points_tips(section, picture=None, cases=()):
     return "\n\n".join(parts).strip()
 
 
-SHAPES = {f.__name__: f for f in (refresher_rules, refresher_rule, refresher_case, rules_terms, points_trap, points_tips)}
+def points_practice(section, picture=None, cases=()):
+    """Evidence and Professional Responsibility: points, example, tips, terms, memory cue, practice, case briefs.
+
+    Their comics are cells cut from shared sheets, which a lesson cannot reproduce, so only the cue's
+    caption is carried over and no picture is attached."""
+    parts = []
+    if section.get("tagline"):
+        parts.append("*" + line(section["tagline"]) + "*")
+    reading = section.get("reading")
+    if reading:
+        parts.append("*Reading: " + (line(reading) if "Classes" in reading else "Bellin, printed pp. " + line(reading)) + "*")
+    pts = section.get("points") or []
+    if pts:
+        parts.append("## Key points")
+        for point in pts:
+            parts += [f"### {line(point['title'])}", line(point["text"])]
+    if section.get("example"):
+        parts += ["## Try it on", line(section["example"])]
+    tips = [tip for tip in section.get("tips") or [] if tip]
+    if tips:
+        parts += ["## Tips", "\n\n".join("> " + line(tip) for tip in tips)]
+    terms_list(parts, section)
+    if section.get("comicCaption"):
+        parts += ["## Memory cue", "*" + line(section["comicCaption"]) + "*"]
+    practice = section.get("writtenPractice")
+    if practice:
+        problem(parts, [practice.get("prompt"), practice.get("analysis"), practice.get("variation")])
+    case_briefs(parts, cases)
+    return "\n\n".join(parts).strip()
+
+
+SHAPES = {f.__name__: f for f in (refresher_rules, refresher_rule, refresher_case, rules_terms, points_trap, points_tips, points_practice)}
 
 
 def lesson_body(section, picture=None, shape="refresher_rules", cases=()):
@@ -232,6 +268,19 @@ def earlier_body(section, picture=None):
         ["! " + line(hypo[1])] + (["! Changed fact: " + line(hypo[2])] if len(hypo) > 2 else [])
     )
     return current.split("\n\n! **Analysis.**")[0] + "\n\n" + tail
+
+
+def split_songs(body):
+    """(the body without its study songs, the songs). The migration script puts each song at the end of a
+    lesson as a "### Study song: ..." heading and a media line; a rewrite must keep them."""
+    lines = body.split("\n")
+    start = next((i for i, row in enumerate(lines) if row.startswith("### Study song:")), None)
+    if start is None:
+        return body, ""
+    tail = [row.strip() for row in lines[start:] if row.strip()]
+    if not all(row.startswith("### Study song:") or row.startswith("[[media:") for row in tail):
+        return body, ""
+    return "\n".join(lines[:start]).strip(), "\n\n".join(tail)
 
 
 def still_the_import(body, tokens):
@@ -305,17 +354,24 @@ def main():
             picture = entry["token"] if entry else None
 
         cases = [case for case in all_cases if case.get("section") == index - 1]
-        new_body = lesson_body(section, picture, course["shape"], cases)
         node = wp.get(f"/platform-cle/v1/authoring/nodes/{module_id}")
         old_body = node.get("body", "")
+        # Songs the migration attached at the end of a lesson are kept, after the rewritten text.
+        base_body, songs = split_songs(old_body)
+
+        def build(pic):
+            body = lesson_body(section, pic, course["shape"], cases)
+            return body + ("\n\n" + songs if songs else "")
+
+        new_body = build(picture)
 
         if args.show == index:
             print(f"--- lesson {index}, module {module_id}\n--- now:\n{old_body}\n--- would be:\n{new_body}\n")
         if old_body.strip() == new_body.strip():
             print(f"   same {label}")
             continue
-        ours = args.only == "contracts" and old_body.strip() == earlier_body(section, picture).strip()
-        if not ours and not still_the_import(old_body, own_tokens) and old_body.strip() != new_body.strip():
+        ours = args.only == "contracts" and base_body.strip() == earlier_body(section, picture).strip()
+        if not ours and not still_the_import(base_body, own_tokens):
             print(f"   SKIP {label}: the body has been edited since the import; left alone")
             skipped += 1
             continue
@@ -325,7 +381,7 @@ def main():
             state[f"{args.wp}|{sha}"] = {"id": media["id"], "token": media["token"]}
             state_path.write_text(json.dumps(state, indent=2))
             picture = media["token"]
-            new_body = lesson_body(section, picture, course["shape"], cases)
+            new_body = build(picture)
         elif not picture and name:
             why = "it would be uploaded with --upload-art" if sha else "the file is not in the repo"
             print(f"   note {label}: picture {name} is not in WordPress yet ({why}); the lesson is written without it")
@@ -334,9 +390,9 @@ def main():
             backup.setdefault(str(module_id), old_body)
             backup_path.write_text(json.dumps(backup, indent=2))
             wp.patch(f"/platform-cle/v1/authoring/nodes/{module_id}", {"body": new_body})
-            print(f"   wrote {label} (module {module_id})")
+            print(f"   wrote {label} (module {module_id})" + (" (study songs kept)" if songs else ""))
         else:
-            print(f"   would write {label} (module {module_id}, {len(new_body)} characters)")
+            print(f"   would write {label} (module {module_id}, {len(new_body)} characters)" + (" (study songs kept)" if songs else ""))
         written += 1
 
     print(f"\n{'Wrote' if args.apply else 'Would write'} {written} lesson(s); {skipped} skipped.")
