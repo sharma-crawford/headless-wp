@@ -75,10 +75,10 @@ preserved block, which the builder cannot edit, and the script added a second co
 The imported lessons are a raw dump of the course data. `scripts/rewrite-lessons.py` writes
 each one again, from the course's own `study-data.json`, in the builder's own markup:
 "In 30 seconds", "The rules", "The scene" (with the chapter's picture) and "Work the problem"
-(the analysis behind a "Reveal model answer"). Contracts is done on production. Torts, Civil Procedure,
-Property and Criminal Law are built (`--only <course>`), tested locally, and not yet run on production. The
-other four courses (Business Associations, Criminal Procedure, Evidence, Professional Responsibility) have
-different data and are not built yet.
+(the analysis behind a "Reveal model answer"). Contracts is done on production. Torts, Civil Procedure, Property and Criminal Law are done on production too. Business Associations and
+Criminal Procedure are built (`--only <course>`) and tested locally, with their case briefs. Business
+Associations also needs `--upload-art` (its 13 pictures were never uploaded). Evidence and Professional
+Responsibility have different data and are not built yet.
 
 - Dry run by default; `--show N` prints lesson N as it is now and as it would be.
 - `--apply` saves each lesson's current body to `scripts/.rewrite-lessons.backup.json` first, only
