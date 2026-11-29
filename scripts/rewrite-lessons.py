@@ -21,7 +21,7 @@ SAFE BY DEFAULT. Without --apply it reads WordPress and prints what it would wri
   * never deletes a file from WordPress or from the repo;
   * is safe to run again.
 
-Only Contracts so far; the other eight courses have their own data shapes.
+Contracts, Torts, Civil Procedure, Property and Criminal Law so far; the other four courses have their own data shapes.
 Needs the Python 3 standard library only. The password is read from WP_PASSWORD.
 
   WP_PASSWORD=... python3 scripts/rewrite-lessons.py --wp http://localhost:8080 --user admin --show 1
@@ -43,8 +43,14 @@ _spec = importlib.util.spec_from_file_location("migrate", REPO / "scripts/migrat
 migrate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(migrate)
 
+STUDY = REPO / "apps/web/src/components/study/courses"
+# programme ids: docs/renaissance-courses.md. "shape" names the lesson builder below.
 COURSES = {
-    "contracts": {"program": 569, "data": REPO / "apps/web/src/components/study/courses/contracts/study-data.json"},
+    "contracts": {"program": 569, "data": STUDY / "contracts/study-data.json", "shape": "refresher_rules"},
+    "torts": {"program": 620, "data": STUDY / "torts/study-data.json", "shape": "refresher_rule"},
+    "civil-procedure": {"program": 671, "data": STUDY / "civil-procedure/study-data.json", "shape": "refresher_case"},
+    "property": {"program": 479, "data": STUDY / "property/study-data.json", "shape": "rules_terms"},
+    "criminal-law": {"program": 524, "data": STUDY / "criminal-law/study-data.json", "shape": "rules_terms"},
 }
 
 MARKER = re.compile(r"^(#{1,6} |- |> |! |@ |!\[|\[\[)")
@@ -58,46 +64,106 @@ def line(text):
     return text
 
 
-def lesson_body(section, picture=None):
-    """A lesson's body in the builder's markup, from one section of the course data."""
-    hypo = list(section.get("hypo") or [])
-    parts = []
+def problem(parts, hypo):
+    """"Work the problem": the problem, and its analysis and changed fact behind ONE model answer."""
+    hypo = list(hypo or [])
+    if not hypo:
+        return
+    parts += ["## Work the problem", line(hypo[0])]
+    # One "! " line is ONE "Reveal model answer". (Two "! " lines are read back as this same
+    # single line, and a blank line between them would make two boxes.)
+    answer = ""
+    if len(hypo) > 1:
+        answer = "**Analysis.** " + line(hypo[1])
+    if len(hypo) > 2:
+        answer += " **Changed fact.** " + line(hypo[2])
+    if answer:
+        parts.append("! " + answer)
 
+
+def scene(parts, text, picture, caption=None):
+    if text or picture:
+        parts.append("## The scene")
+        if text:
+            parts.append(line(text))
+        if picture:
+            parts.append(picture)
+        if caption:
+            parts.append("*Memory cue: " + line(caption) + "*")
+
+
+def refresher(parts, section):
     if section.get("refresher"):
         parts += ["## In 30 seconds", line(section["refresher"])]
 
+
+def refresher_rules(section, picture=None):
+    """Contracts: a refresher, several rules, a scene, a problem."""
+    parts = []
+    refresher(parts, section)
     rules = section.get("rules") or []
     if rules:
         parts.append("## The rules")
         for title, text in rules:
             parts += [f"### {line(title)}", line(text)]
-
-    if section.get("scene") or picture:
-        parts.append("## The scene")
-        if section.get("scene"):
-            parts.append(line(section["scene"]))
-        if picture:
-            parts.append(picture)
-
-    if hypo:
-        parts += ["## Work the problem", line(hypo[0])]
-        # One "! " line is ONE "Reveal model answer". (Two "! " lines are read back as this same
-        # single line, and a blank line between them would make two boxes.)
-        answer = ""
-        if len(hypo) > 1:
-            answer = "**Analysis.** " + line(hypo[1])
-        if len(hypo) > 2:
-            answer += " **Changed fact.** " + line(hypo[2])
-        if answer:
-            parts.append("! " + answer)
-
+    scene(parts, section.get("scene"), picture)
+    problem(parts, section.get("hypo"))
     return "\n\n".join(parts).strip()
 
 
+def refresher_rule(section, picture=None):
+    """Torts: a refresher, one rule, a memory cue, a scene, a problem."""
+    parts = []
+    refresher(parts, section)
+    if section.get("rule"):
+        parts += ["## The rule", line(section["rule"])]
+    if section.get("memory"):
+        parts += ["## Remember", "> " + line(section["memory"])]
+    scene(parts, section.get("scene"), picture)
+    problem(parts, section.get("hypo"))
+    return "\n\n".join(parts).strip()
+
+
+def refresher_case(section, picture=None):
+    """Civil Procedure: a refresher, the case to know, a problem. No pictures."""
+    parts = []
+    refresher(parts, section)
+    if section.get("case"):
+        parts += ["## The case to know", line(section["case"])]
+    problem(parts, section.get("hypo"))
+    return "\n\n".join(parts).strip()
+
+
+def rules_terms(section, picture=None):
+    """Property and Criminal Law: a one-line aim, rules, key terms, a scene with its cue, a problem."""
+    parts = []
+    if section.get("subtitle"):
+        parts.append("*" + line(section["subtitle"]) + "*")
+    rules = section.get("rules") or []
+    if rules:
+        parts.append("## The rules")
+        for title, text in rules:
+            parts += [f"### {line(title)}", line(text)]
+    terms = section.get("terms") or []
+    if terms:
+        parts += ["## Key terms", "\n".join(f"- **{line(term)}**: {line(text)}" for term, text in terms)]
+    scene(parts, section.get("scene"), picture, section.get("comic"))
+    problem(parts, section.get("written"))
+    return "\n\n".join(parts).strip()
+
+
+SHAPES = {f.__name__: f for f in (refresher_rules, refresher_rule, refresher_case, rules_terms)}
+
+
+def lesson_body(section, picture=None, shape="refresher_rules"):
+    """A lesson's body in the builder's markup, from one section of the course data."""
+    return SHAPES[shape](section, picture)
+
+
 def earlier_body(section, picture=None):
-    """The shape this script wrote first: two separate answer boxes. Recognised so it can be replaced."""
+    """Contracts only: the shape this script wrote first (two answer boxes), recognised so it can be replaced."""
     hypo = list(section.get("hypo") or [])
-    current = lesson_body(section, picture)
+    current = lesson_body(section, picture, "refresher_rules")
     if len(hypo) < 2:
         return current
     tail = "\n\n".join(
@@ -168,7 +234,7 @@ def main():
             entry = state.get(f"{args.wp}|{hashlib.sha256(file.read_bytes()).hexdigest()}")
             picture = entry["token"] if entry else None
 
-        new_body = lesson_body(section, picture)
+        new_body = lesson_body(section, picture, course["shape"])
         node = wp.get(f"/platform-cle/v1/authoring/nodes/{module_id}")
         old_body = node.get("body", "")
 
@@ -177,7 +243,7 @@ def main():
         if old_body.strip() == new_body.strip():
             print(f"   same {label}")
             continue
-        ours = old_body.strip() == earlier_body(section, picture).strip()
+        ours = args.only == "contracts" and old_body.strip() == earlier_body(section, picture).strip()
         if not ours and not still_the_import(old_body, own_tokens) and old_body.strip() != new_body.strip():
             print(f"   SKIP {label}: the body has been edited since the import; left alone")
             skipped += 1
