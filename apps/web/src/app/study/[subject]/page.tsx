@@ -29,5 +29,5 @@ export default async function StudyPage({ params }: PageProps<"/study/[subject]"
   if (refused instanceof WordPressApiError && refused.status === 403) redirect(`/catalogue/${id}?locked=1`);
   if (refused) return renderAccessError(refused);
   const Room = (await rooms[subject as keyof typeof rooms]()).default;
-  return <div className="armory-study"><ArmoryHeader /><nav className="armory-study-nav" aria-label="Course navigation"><a href="/castle#library">← Castle library</a><a href={`/programs/${id}`}>Lessons and progress →</a></nav><Room /></div>;
+  return <div className="armory-study"><ArmoryHeader /><nav className="armory-study-nav" aria-label="Course navigation"><a href="/castle#list">← Library</a><a href={`/programs/${id}`}>Lessons and progress →</a></nav><Room /></div>;
 }
