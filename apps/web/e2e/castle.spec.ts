@@ -33,6 +33,19 @@ test.describe("The Castle", () => {
     }
   });
 
+  test("a retired room goes to its programme; the rooms that keep their extras stay", async ({ request }) => {
+    // Torts, Criminal Law and Criminal Procedure have nothing the programme lacks.
+    for (const [subject, id] of [["torts", 620], ["criminal-law", 524], ["criminal-procedure", 221]] as const) {
+      const response = await request.get(`/study/${subject}`, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      expect(response.headers()["location"]).toContain(`/programs/${id}`);
+    }
+
+    // Contracts keeps its room (songs list), so it still asks for a sign-in instead.
+    const kept = await request.get("/study/contracts", { maxRedirects: 0 });
+    expect(kept.headers()["location"] ?? "").not.toContain("/programs/");
+  });
+
   test("the Library lists the courses that are still code beside the rest, and Immigration 101 is free", async ({ page }) => {
     await page.goto("/castle#list");
 

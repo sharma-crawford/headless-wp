@@ -12,7 +12,7 @@ import { isAuthenticated } from "@/lib/auth";
 import { decodeEntities } from "@/lib/html";
 import { firstUnfinished } from "@/lib/outline";
 import { isPreview, keepPreview } from "@/lib/preview";
-import { studyPrograms } from "@/lib/study-courses";
+import { hasRoom, studyPrograms } from "@/lib/study-courses";
 import { ROOM_THEMES } from "@/lib/room-themes";
 import type { Program } from "@/lib/types";
 import { WordPressApiError, getProgram } from "@/lib/wordpress";
@@ -63,7 +63,8 @@ export default async function ProgramPage({
   const credits = (program.credits ?? []).filter((credit) => credit.hours > 0);
   const theme = program.room_theme && program.room_theme !== "default" ? program.room_theme : null;
   const themeLabel = ROOM_THEMES.find((option) => option.slug === theme)?.label;
-  const studySubject = Object.entries(studyPrograms).find(([, programmeId]) => programmeId === program.id)?.[0];
+  const studyEntry = Object.entries(studyPrograms).find(([, programmeId]) => programmeId === program.id)?.[0];
+  const studySubject = hasRoom(studyEntry) ? studyEntry : undefined;
 
   const purpose = credits.length > 0
     ? `CLE credit: ${credits.map((credit) => `${credit.label} ${credit.hours} h`).join(" · ")}`

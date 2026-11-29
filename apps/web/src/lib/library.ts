@@ -1,6 +1,6 @@
 import { education, educationHref, freeCourses } from "@/components/castle/education";
 import type { Swatch } from "@/lib/colours";
-import { studyPrograms } from "@/lib/study-courses";
+import { retiredRooms, studyPrograms } from "@/lib/study-courses";
 import type { LibraryProgram } from "@/lib/types";
 
 /** The programme whose next live session is soonest and still ahead, or undefined. */
@@ -103,7 +103,10 @@ export function libraryPrograms(published: LibraryProgram[]): LibraryProgram[] {
     } as LibraryProgram;
   });
 
-  return [...programs, ...codeCourses().filter((course) => !moved.has(pathOf(course)))];
+  // A retired room has no card of its own: its course is the programme.
+  const retired = (path: string) => retiredRooms.has(path.replace("/what-like-its-hard/", ""));
+
+  return [...programs, ...codeCourses().filter((course) => !moved.has(pathOf(course)) && !retired(pathOf(course)))];
 }
 
 /** A code course's path, from its address ("/study/x" is "/what-like-its-hard/x"). */
