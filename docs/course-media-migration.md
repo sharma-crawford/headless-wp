@@ -88,3 +88,13 @@ as a "Memory cue". Study songs the migration attached to a lesson are kept after
   were not uploaded.
 - Tested on a local WordPress: dry run, apply, second run (no change), and the page as a learner sees it.
 - **Not run on production.** Look at the local result and at `--show 1` first.
+
+## Study mode on the quiz page (Phase 4, step 2)
+
+The old rooms had flashcards and "show answers". The quiz page now has the same, from WordPress:
+a "Study with the answers" section under the quiz, with Flashcards and All answers. It shows only
+for a quiz an author opened for study mode (the checkbox in the quiz editor), only to a learner who
+has the programme, and never for a quiz that gates completion. It writes nothing and counts for nothing.
+
+`scripts/enable-study-mode.py` opens the nine courses' practice quizzes for study mode in one go
+(dry run by default; changes only `study_mode`; skips any quiz that gates completion; `--off` reverses it).

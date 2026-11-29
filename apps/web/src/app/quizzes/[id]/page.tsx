@@ -9,6 +9,7 @@ import CoursePlayer from "@/components/course-player";
 import PageShell from "@/components/page-shell";
 import PreviewBanner from "@/components/preview-banner";
 import QuizRunner from "@/components/quiz-runner";
+import QuizStudy from "@/components/quiz-study";
 import StepNav from "@/components/step-nav";
 import WpContent from "@/components/wp-content";
 import { StateBadge } from "@/components/state-badge";
@@ -17,7 +18,7 @@ import { neighbours, outlineFor } from "@/lib/outline";
 import { isPreview, keepPreview } from "@/lib/preview";
 import { decodeEntities } from "@/lib/html";
 import type { QuizAttempt, QuizForTaking } from "@/lib/types";
-import { getModule, getQuiz } from "@/lib/wordpress";
+import { getModule, getQuiz, getQuizStudy } from "@/lib/wordpress";
 
 /**
  * Past sittings.
@@ -86,11 +87,13 @@ export default async function QuizPage({
    * The outline, and the module's quizzes to list under it. Both are
    * navigation: a quiz that loaded renders even if neither can be had.
    */
-  const [program, parent] = await Promise.all([
+  const [program, parent, study] = await Promise.all([
     outlineFor(quiz.program?.id, preview),
     quiz.module
       ? getModule(quiz.module.id, preview).catch(() => null)
       : Promise.resolve(null),
+    // Study mode is up to the author, per quiz: a refusal just means this one is not open for it.
+    getQuizStudy(quiz.id).catch(() => null),
   ]);
   const { next } =
     program && quiz.module
@@ -172,6 +175,8 @@ export default async function QuizPage({
             <QuizRunner quiz={quiz} />
           )}
         </div>
+
+        {study && <QuizStudy study={study} />}
 
         <Attempts attempts={quiz.attempts} />
 
