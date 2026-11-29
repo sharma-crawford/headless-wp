@@ -21,7 +21,8 @@ SAFE BY DEFAULT. Without --apply it reads WordPress and prints what it would wri
   * never deletes a file from WordPress or from the repo;
   * is safe to run again.
 
-Contracts, Torts, Civil Procedure, Property and Criminal Law so far; the other four courses have their own data shapes.
+Contracts, Torts, Civil Procedure, Property, Criminal Law, Business Associations and Criminal Procedure so far;
+Evidence and Professional Responsibility have their own data shapes and are not built yet.
 Needs the Python 3 standard library only. The password is read from WP_PASSWORD.
 
   WP_PASSWORD=... python3 scripts/rewrite-lessons.py --wp http://localhost:8080 --user admin --show 1
@@ -51,6 +52,8 @@ COURSES = {
     "civil-procedure": {"program": 671, "data": STUDY / "civil-procedure/study-data.json", "shape": "refresher_case"},
     "property": {"program": 479, "data": STUDY / "property/study-data.json", "shape": "rules_terms"},
     "criminal-law": {"program": 524, "data": STUDY / "criminal-law/study-data.json", "shape": "rules_terms"},
+    "business-associations": {"program": 179, "data": STUDY / "study-data.json", "shape": "points_trap"},
+    "criminal-procedure": {"program": 221, "data": STUDY / "criminal-procedure/study-data.json", "shape": "points_tips"},
 }
 
 MARKER = re.compile(r"^(#{1,6} |- |> |! |@ |!\[|\[\[)")
@@ -97,7 +100,7 @@ def refresher(parts, section):
         parts += ["## In 30 seconds", line(section["refresher"])]
 
 
-def refresher_rules(section, picture=None):
+def refresher_rules(section, picture=None, cases=()):
     """Contracts: a refresher, several rules, a scene, a problem."""
     parts = []
     refresher(parts, section)
@@ -111,7 +114,7 @@ def refresher_rules(section, picture=None):
     return "\n\n".join(parts).strip()
 
 
-def refresher_rule(section, picture=None):
+def refresher_rule(section, picture=None, cases=()):
     """Torts: a refresher, one rule, a memory cue, a scene, a problem."""
     parts = []
     refresher(parts, section)
@@ -124,7 +127,7 @@ def refresher_rule(section, picture=None):
     return "\n\n".join(parts).strip()
 
 
-def refresher_case(section, picture=None):
+def refresher_case(section, picture=None, cases=()):
     """Civil Procedure: a refresher, the case to know, a problem. No pictures."""
     parts = []
     refresher(parts, section)
@@ -134,7 +137,7 @@ def refresher_case(section, picture=None):
     return "\n\n".join(parts).strip()
 
 
-def rules_terms(section, picture=None):
+def rules_terms(section, picture=None, cases=()):
     """Property and Criminal Law: a one-line aim, rules, key terms, a scene with its cue, a problem."""
     parts = []
     if section.get("subtitle"):
@@ -152,12 +155,71 @@ def rules_terms(section, picture=None):
     return "\n\n".join(parts).strip()
 
 
-SHAPES = {f.__name__: f for f in (refresher_rules, refresher_rule, refresher_case, rules_terms)}
+def case_briefs(parts, cases):
+    """The case briefs that belong to one section: a sub-heading, a list of the brief's parts, a link."""
+    if not cases:
+        return
+    parts.append("## Case briefs")
+    for case in cases:
+        parts.append("### " + line(f"{case['name']}, {case['citation']}"))
+        rows = [("Facts", "facts"), ("Issue", "issue"), ("Rule", "rule"), ("Holding", "holding"),
+                ("Reasoning", "reasoning"), ("Exam distinction", "trap")]
+        parts.append("\n".join(f"- **{label}.** {line(case[key])}" for label, key in rows if case.get(key)))
+        if case.get("url"):
+            parts.append(f"[Read the opinion]({case['url']})")
 
 
-def lesson_body(section, picture=None, shape="refresher_rules"):
+def points(parts, section):
+    if section.get("tagline"):
+        parts.append("*" + line(section["tagline"]) + "*")
+    pts = section.get("points") or []
+    if pts:
+        parts.append("## Key points")
+        for point in pts:
+            parts += [f"### {line(point['title'])}", line(point["text"])]
+    if section.get("example"):
+        parts += ["## Try it on", line(section["example"])]
+
+
+def terms_list(parts, section):
+    terms = section.get("terms") or []
+    if terms:
+        parts += ["## Key terms", "\n".join(f"- **{line(t['term'])}**: {line(t['definition'])}" for t in terms)]
+
+
+def points_trap(section, picture=None, cases=()):
+    """Business Associations: key points, an example, a trap, a picture, case briefs."""
+    parts = []
+    points(parts, section)
+    if section.get("trap"):
+        parts += ["## Don't fall for it", "> " + line(section["trap"])]
+    if picture:
+        parts.append(picture)
+        if section.get("comicAlt"):
+            parts.append("*" + line(section["comicAlt"]) + "*")
+    case_briefs(parts, cases)
+    return "\n\n".join(parts).strip()
+
+
+def points_tips(section, picture=None, cases=()):
+    """Criminal Procedure: key points, an example, two counsel tips, key terms, case briefs."""
+    parts = []
+    points(parts, section)
+    tips = [section.get("tipMale"), section.get("tipFemale")]
+    tips = [tip for tip in tips if tip]
+    if tips:
+        parts += ["## Counsel's tips", "\n\n".join("> " + line(tip) for tip in tips)]
+    terms_list(parts, section)
+    case_briefs(parts, cases)
+    return "\n\n".join(parts).strip()
+
+
+SHAPES = {f.__name__: f for f in (refresher_rules, refresher_rule, refresher_case, rules_terms, points_trap, points_tips)}
+
+
+def lesson_body(section, picture=None, shape="refresher_rules", cases=()):
     """A lesson's body in the builder's markup, from one section of the course data."""
-    return SHAPES[shape](section, picture)
+    return SHAPES[shape](section, picture, cases)
 
 
 def earlier_body(section, picture=None):
@@ -189,6 +251,11 @@ def main():
     parser.add_argument("--state", default=str(REPO / "scripts/.migrate-course-media.state.json"))
     parser.add_argument("--backup", default=str(REPO / "scripts/.rewrite-lessons.backup.json"))
     parser.add_argument("--show", type=int, metavar="N", help="Print lesson N (1-based) in full.")
+    parser.add_argument(
+        "--upload-art",
+        action="store_true",
+        help="With --apply: upload a lesson's picture first when it was never uploaded, and put it in the lesson.",
+    )
     parser.add_argument("--apply", action="store_true", help="Actually write. Without it, nothing is written.")
     args = parser.parse_args()
 
@@ -201,7 +268,9 @@ def main():
 
     course = COURSES[args.only]
     program_id = args.program or course["program"]
-    sections = json.loads(course["data"].read_text())["sections"]
+    data = json.loads(course["data"].read_text())
+    sections = data["sections"]
+    all_cases = data.get("cases") or []
     assets = Path(args.assets)
     state_path = Path(args.state)
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
@@ -228,13 +297,15 @@ def main():
         module_id = modules[key][0]
 
         picture = None
-        name = Path(section.get("art") or "").name
+        name = Path(section.get("art") or section.get("comic") or "").name
         file = assets / "study-art" / name if name else None
-        if file and file.exists():
-            entry = state.get(f"{args.wp}|{hashlib.sha256(file.read_bytes()).hexdigest()}")
+        sha = hashlib.sha256(file.read_bytes()).hexdigest() if file and file.exists() else None
+        if sha:
+            entry = state.get(f"{args.wp}|{sha}")
             picture = entry["token"] if entry else None
 
-        new_body = lesson_body(section, picture, course["shape"])
+        cases = [case for case in all_cases if case.get("section") == index - 1]
+        new_body = lesson_body(section, picture, course["shape"], cases)
         node = wp.get(f"/platform-cle/v1/authoring/nodes/{module_id}")
         old_body = node.get("body", "")
 
@@ -248,8 +319,16 @@ def main():
             print(f"   SKIP {label}: the body has been edited since the import; left alone")
             skipped += 1
             continue
-        if not picture and name:
-            print(f"   note {label}: picture {name} is not uploaded; the lesson is written without it")
+        if not picture and sha and args.apply and args.upload_art:
+            print(f"   uploading {name} ({migrate.human(file.stat().st_size)}) ...", flush=True)
+            media = wp.upload(module_id, file)
+            state[f"{args.wp}|{sha}"] = {"id": media["id"], "token": media["token"]}
+            state_path.write_text(json.dumps(state, indent=2))
+            picture = media["token"]
+            new_body = lesson_body(section, picture, course["shape"], cases)
+        elif not picture and name:
+            why = "it would be uploaded with --upload-art" if sha else "the file is not in the repo"
+            print(f"   note {label}: picture {name} is not in WordPress yet ({why}); the lesson is written without it")
 
         if args.apply:
             backup.setdefault(str(module_id), old_body)
