@@ -312,6 +312,13 @@ immigration resources are split three ways, and the same thing has five names.
 - Finding: the 4 MB limit on songs is the web app's request cap (Vercel and
   `bodySizeLimit`), not the plugin's. Audio types alone will not fix it; uploads
   over 4 MB need a chunked path (web sends parts, the plugin assembles them).
+- **State, 2026-11-29:** all nine courses' lessons are rewritten in WordPress (189 lessons), 172 practice
+  quizzes are open for study mode (flashcards and all answers on the quiz page), and three rooms are
+  retired: `/study/torts`, `/study/criminal-law` and `/study/criminal-procedure` go to their programme.
+  The other six keep their room for now: Contracts, Civil Procedure, Property and Business Associations
+  for their song lists (recordings that are only Suno links), Business Associations and Evidence for their
+  interactive pieces (corporate-veil tabs, practice scenario, admission flowchart), Evidence and
+  Professional Responsibility for the course map. See `retiredRooms` in `lib/study-courses.ts`.
 - Delete `quiz-data.json`, `study-data.json`, `course-assets/`, `/api/study/grade`,
   `/study-assets`.
 - Note: deleting files stops the repo growing but does not shrink git history.

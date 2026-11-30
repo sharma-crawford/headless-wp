@@ -16,7 +16,7 @@ import { isAuthenticated } from "@/lib/auth";
 import { neighbours, outlineFor } from "@/lib/outline";
 import { isPreview, keepPreview } from "@/lib/preview";
 import { decodeEntities } from "@/lib/html";
-import { studyPrograms } from "@/lib/study-courses";
+import { hasRoom, studyPrograms } from "@/lib/study-courses";
 import type { ModuleDetail, ModuleResource, QuizSummary } from "@/lib/types";
 import { getModule } from "@/lib/wordpress";
 
@@ -131,7 +131,8 @@ export default async function ModulePage({
   }
 
   const program = await outlineFor(courseModule.program?.id, preview);
-  const studySubject = Object.entries(studyPrograms).find(([, id]) => id === courseModule.program?.id)?.[0];
+  const studyEntry = Object.entries(studyPrograms).find(([, id]) => id === courseModule.program?.id)?.[0];
+  const studySubject = hasRoom(studyEntry) ? studyEntry : undefined;
   // These exact wrappers are metadata emitted by the course import, not lesson prose.
   const lessonContent = studySubject
     ? courseModule.content.replace(/<section>\s*<h4>(?:Id|Source|Section|ComicSheet|ComicCell)<\/h4>[\s\S]*?<\/section>/g, "")
