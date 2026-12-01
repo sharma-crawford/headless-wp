@@ -279,6 +279,14 @@ test.describe("Attaching a file by dropping it on the body", () => {
     await wordpress.deleteNode(programme.id, true);
   });
 
+  /*
+   * These drive the plain-text field, which is a textarea whose value can be
+   * read back. The visual editor has its own describe below.
+   */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pcle.bodyEditor", "plain"));
+  });
+
   /** A 1×1 PNG, small enough to write out here. */
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
@@ -405,6 +413,11 @@ test.describe("Attaching an image by pasting it", () => {
 
   test.afterEach(async () => {
     await wordpress.deleteNode(programme.id, true);
+  });
+
+  // These drive the plain-text field, as the drop tests above do.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pcle.bodyEditor", "plain"));
   });
 
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -727,5 +740,151 @@ test.describe("Learners marking their own progress", () => {
     await expect(learner.getByRole("button", { name: /Completed/ })).toBeVisible();
 
     await learner.close();
+  });
+});
+
+test.describe("The visual body editor", () => {
+  let wordpress: WordPress;
+  let programme: { id: number; title: string };
+  let lesson: { id: number; title: string };
+
+  /** Text in the shape the server hands out, with one of each construct. */
+  const BODY =
+    "## Detention review\n\nCheck the **custody** deadline, see [the rule](https://example.com/rule).\n\n- First point\n- Second point\n\n> A quote.\n\n! The answer.\n\n[[widget:corporate-veil-tabs]]\n\nAfter.";
+
+  test.beforeAll(async () => {
+    wordpress = await WordPress.asAdministrator();
+    programme = await wordpress.createNode("pcle_program", "E2E Visual Programme");
+    const unit = await wordpress.createNode("pcle_unit", "E2E Visual Unit", programme.id);
+    lesson = await wordpress.createNode("pcle_module", "E2E Visual Module", unit.id);
+  });
+
+  test.beforeEach(async () => {
+    await wordpress.updateNode(lesson.id, { body: BODY });
+  });
+
+  test.afterAll(async () => {
+    await wordpress.deleteNode(programme.id, true);
+  });
+
+  /** What the plain-text field holds after a fresh load: what was stored. */
+  async function storedText(page: import("@playwright/test").Page) {
+    await page.evaluate(() => localStorage.setItem("pcle.bodyEditor", "plain"));
+    await page.goto(`/builder/nodes/${lesson.id}`);
+    return page.locator("textarea#node-body").inputValue();
+  }
+
+  test("shows the body as it will read, not as syntax", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+
+    const editor = page.locator("#node-body");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await expect(editor.getByRole("heading", { name: "Detention review" })).toBeVisible();
+    await expect(editor.locator("strong")).toHaveText("custody");
+    await expect(editor.locator("a")).toHaveAttribute("href", "https://example.com/rule");
+    await expect(editor.locator("li")).toHaveCount(2);
+    await expect(editor.locator("blockquote")).toHaveText("A quote.");
+    await expect(editor.locator("[data-model-answer]")).toContainText("The answer.");
+    await expect(editor.getByText("Interactive piece: corporate-veil-tabs")).toBeVisible();
+  });
+
+  test("saving without a change leaves the stored text exactly as it was", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+    await expect(page.locator("#node-body")).toHaveAttribute("contenteditable", "true");
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+
+    expect(await storedText(page)).toBe(BODY);
+  });
+
+  test("what is typed is saved in the authored syntax", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+
+    const editor = page.locator("#node-body");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+
+    // Typing the marker makes the block, as in the plain editor.
+    await editor.getByText("After.").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" More.");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("## New heading");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- one");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("two");
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+
+    const stored = await storedText(page);
+    expect(stored).toBe(
+      BODY.replace("After.", "After. More.") + "\n\n## New heading\n\n- one\n- two"
+    );
+  });
+
+  test("the toolbar formats the selection", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+
+    const editor = page.locator("#node-body");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+
+    await editor.getByText("After.").click({ clickCount: 3 });
+    await page.getByRole("button", { name: "Italic" }).click();
+    await expect(page.getByRole("button", { name: "Italic" })).toHaveAttribute("aria-pressed", "true");
+    await expect(editor.locator("em")).toHaveText("After.");
+    await expect(page.locator('input[name="body"]')).toHaveValue(/\*After\.\*$/);
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+
+    expect(await storedText(page)).toBe(BODY.replace("After.", "*After.*"));
+  });
+
+  test("an attached file appears as a block in the body and is saved as its marker", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+
+    const editor = page.locator("#node-body");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "diagram.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64"
+      ),
+    });
+
+    await expect(editor.locator("[data-token]")).toHaveCount(2);
+    await expect(editor.getByText(/diagram(-\d+)?\.png/)).toBeVisible();
+    await expect(page.getByText("Attached to this page.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForLoadState("networkidle");
+
+    // Where the cursor was when the file arrived: after the first block.
+    const stored = await storedText(page);
+    expect(stored).toMatch(/^## Detention review\n\n\[\[media:\d+\]\]\n\nCheck the/);
+    expect(stored).toContain("[[widget:corporate-veil-tabs]]");
+  });
+
+  test("can be switched to plain text and back, carrying the text", async ({ page }) => {
+    await signIn(page, people.instructor);
+    await page.goto(`/builder/nodes/${lesson.id}`);
+    await expect(page.locator("#node-body")).toHaveAttribute("contenteditable", "true");
+
+    await page.getByRole("button", { name: "Edit as plain text" }).click();
+    await expect(page.locator("textarea#node-body")).toHaveValue(BODY);
+
+    await page.locator("textarea#node-body").fill(BODY + "\n\nAdded in plain.");
+    await page.getByRole("button", { name: "Visual editor" }).click();
+    await expect(page.locator("#node-body").getByText("Added in plain.")).toBeVisible();
   });
 });
