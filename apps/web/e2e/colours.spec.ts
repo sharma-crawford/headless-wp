@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { people } from "./support/people";
 import { signIn } from "./support/session";
+import { literal } from "./support/text";
 import { WordPress } from "./support/wordpress";
 
 import type { Locator, Page } from "@playwright/test";
@@ -25,7 +26,7 @@ async function openMenu(trigger: Locator, inMenu: Locator) {
  */
 async function choose(page: Page, title: string, swatch: string) {
   const item = page.getByRole("menuitem", { name: swatch, exact: true });
-  await openMenu(page.getByRole("button", { name: new RegExp(`^Colour for ${title}:`) }), item);
+  await openMenu(page.getByRole("button", { name: new RegExp(`^Colour for ${literal(title).source}:`) }), item);
   await item.click();
 }
 
@@ -82,7 +83,7 @@ test.describe("Colours", () => {
     ).toBeVisible();
 
     const giveBack = page.getByRole("menuitem", { name: "Use the programme's colour" });
-    await openMenu(page.getByRole("button", { name: new RegExp(`^Colour for ${unit.title}:`) }), giveBack);
+    await openMenu(page.getByRole("button", { name: new RegExp(`^Colour for ${literal(unit.title).source}:`) }), giveBack);
     await giveBack.click();
 
     await expect(
@@ -160,15 +161,15 @@ test.describe("My colours", () => {
 
     // My Training shows it as the card's strip.
     await page.goto("/my-training");
-    const card = page.getByRole("link", { name: new RegExp(name) });
+    const card = page.getByRole("link", { name: literal(name) });
     await expect(card.locator('[style*="oklch(0.52 0.15 15)"]').first()).toBeAttached();
 
     await page.goto("/account");
-    await page.getByRole("button", { name: new RegExp(`^Colour for ${name}:`) }).click();
+    await page.getByRole("button", { name: new RegExp(`^Colour for ${literal(name).source}:`) }).click();
     await page.getByRole("menuitem", { name: "Use the programme's colour" }).click();
 
     await expect(
-      page.getByRole("button", { name: new RegExp(`^Colour for ${name}: (?!Rose strong, your colour)`) })
+      page.getByRole("button", { name: new RegExp(`^Colour for ${literal(name).source}: (?!Rose strong, your colour)`) })
     ).toBeVisible();
   });
 });

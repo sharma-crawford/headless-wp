@@ -54,8 +54,8 @@ test.describe("The Castle", () => {
     await expect(page.getByRole("button", { name: "Live soon" })).toBeVisible();
 
     // A law-school card goes straight to its room, with no page in between.
-    const contracts = page.getByRole("link", { name: /Contracts/ }).first();
-    await expect(contracts).toHaveAttribute("href", "/study/contracts");
+    const contracts = page.locator('a[href="/study/contracts"]');
+    await expect(contracts).toBeVisible();
 
     // The covers that have been illustrated show on their cards.
     await expect(contracts.locator("img")).toHaveAttribute("src", "/castle/covers/contracts.webp");

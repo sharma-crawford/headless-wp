@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { people } from "./support/people";
 import { openAccountMenu } from "./support/header";
 import { signIn, signOut } from "./support/session";
+import { literal } from "./support/text";
 import { WordPress } from "./support/wordpress";
 
 /**
@@ -80,7 +81,7 @@ test.describe("Plans", () => {
     // After: theirs, with no enrolment.
     await signOut(page);
     await signIn(page, outsider);
-    await expect(page.getByRole("link", { name: new RegExp(programme.title) }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: literal(programme.title) }).first()).toBeVisible();
 
     await page.goto(`/programs/${programme.id}`);
     await expect(page).toHaveURL(new RegExp(`/programs/${programme.id}$`));

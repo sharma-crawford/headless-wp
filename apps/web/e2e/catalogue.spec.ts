@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { people } from "./support/people";
 import { signIn } from "./support/session";
+import { literal } from "./support/text";
 import { WordPress } from "./support/wordpress";
 
 // A 2×2 PNG, so the cover is a real image WordPress will accept.
@@ -31,15 +32,16 @@ test.describe("The public catalogue", () => {
 
   test("someone signed out can browse it and open a programme", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Browse the Library" }).click();
+    // The front door is the Castle; the Library is one of its doors.
+    await page.getByRole("link", { name: /^Library/ }).click();
 
-    await expect(page).toHaveURL(/\/castle#list$/);
+    await expect(page).toHaveURL(/#list$/);
     await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
     // The public header: a way in, and nothing that needs an account.
     await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: "My Training" })).toHaveCount(0);
 
-    await page.getByRole("link", { name: new RegExp(programme.title) }).click();
+    await page.getByRole("link", { name: literal(programme.title) }).click();
 
     await expect(page).toHaveURL(new RegExp(`/catalogue/${programme.id}$`));
     await expect(page.getByRole("heading", { level: 1, name: programme.title })).toBeVisible();
@@ -56,7 +58,7 @@ test.describe("The public catalogue", () => {
     await expect(page.getByText("Nothing matches.")).toBeVisible();
 
     await page.getByRole("button", { name: "Clear the filters" }).click();
-    await expect(page.getByRole("link", { name: new RegExp(programme.title) })).toBeVisible();
+    await expect(page.getByRole("link", { name: literal(programme.title) })).toBeVisible();
   });
 
   test("an author's topics and cover are what a stranger sees", async ({ page, browser }) => {
@@ -81,7 +83,7 @@ test.describe("The public catalogue", () => {
     await stranger.goto("/castle#list");
     await stranger.getByRole("button", { name: topic }).click();
 
-    const card = stranger.getByRole("link", { name: new RegExp(programme.title) });
+    const card = stranger.getByRole("link", { name: literal(programme.title) });
     await expect(card).toBeVisible();
 
     const cover = card.locator("img");

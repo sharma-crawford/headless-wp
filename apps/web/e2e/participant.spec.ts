@@ -279,7 +279,8 @@ test.describe("The course player", () => {
     ).toBeVisible();
     // Every unit and module of the programme is listed, not just this unit's.
     await expect(
-      outline.getByRole("link", { name: modules[modules.length - 1].title })
+      // The module's own link: a unit with one module of the same name also has a heading link.
+      outline.locator('a[href^="/modules/"]', { hasText: modules[modules.length - 1].title })
     ).toBeVisible();
   });
 
