@@ -44,6 +44,41 @@
   --color-brand-950: #051a2d;
 }
 
+/*
+ * Status colours (success, warning, danger) in the Castle's key: the same
+ * lightness steps as Tailwind's emerald, amber and red, with the chroma pulled
+ * down and the hues nudged toward the navy and blue, so a green "Passed" or a
+ * red "Failed" sits in the palette instead of against it. Redefined by name
+ * for the same reason as zinc above. These are the plain-class uses; the
+ * badges an administrator recolours on the Colours screen are separate tokens.
+ */
+@theme static {
+  --color-emerald-50: oklch(98% 0.014 175);
+  --color-emerald-100: oklch(95% 0.035 173);
+  --color-emerald-300: oklch(84% 0.09 172);
+  --color-emerald-500: oklch(66% 0.11 170);
+  --color-emerald-600: oklch(53% 0.1 170);
+  --color-emerald-700: oklch(46% 0.088 171);
+  --color-emerald-800: oklch(40% 0.072 172);
+  --color-emerald-950: oklch(25% 0.04 175);
+
+  --color-red-50: oklch(97% 0.013 20);
+  --color-red-600: oklch(52% 0.16 24);
+  --color-red-700: oklch(46% 0.145 25);
+  --color-red-800: oklch(40% 0.12 25);
+
+  --color-amber-50: oklch(98% 0.02 90);
+  --color-amber-100: oklch(95% 0.05 88);
+  --color-amber-200: oklch(90% 0.09 86);
+  --color-amber-300: oklch(85% 0.12 84);
+  --color-amber-500: oklch(73% 0.14 75);
+  --color-amber-600: oklch(60% 0.13 68);
+  --color-amber-700: oklch(51% 0.11 62);
+  --color-amber-800: oklch(44% 0.09 58);
+  --color-amber-900: oklch(38% 0.075 55);
+  --color-amber-950: oklch(26% 0.05 52);
+}
+
 /* Castle shape: square-ish corners, hairline borders, no soft shadows. */
 @theme inline {
   --radius-sm: 2px;
