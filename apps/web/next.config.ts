@@ -40,6 +40,14 @@ const nextConfig: NextConfig = {
   agentRules: false,
 
   /*
+   * Next 16.5 draws a "Rendering..." badge in dev with role="status". The
+   * end-to-end tests wait on the app's own status messages by that role, and
+   * the badge made them ambiguous whenever a page was mid-render. It is a dev
+   * overlay only; production never had it.
+   */
+  devIndicators: false,
+
+  /*
    * Frozen at build time, which is the whole point: these describe the
    * bundle, not the request. Read at runtime they would report whenever the
    * server happened to answer, which on Vercel is a different lambda's cold
