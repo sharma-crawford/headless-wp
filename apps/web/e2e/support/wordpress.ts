@@ -80,6 +80,34 @@ class WordPress {
   }
 
   /**
+   * The first published programme that has a quiz in it.
+   *
+   * `firstProgramme()` is whichever comes first, and a developer's database may
+   * hold imported programmes with no quiz at all; the demo seeder always puts
+   * one on its own programme, so CI never noticed. A test that needs a quiz
+   * asks for a programme that has one, and may say which kind of quiz it needs.
+   */
+  async programmeWithQuiz(
+    wants: (quiz: TreeNode) => boolean = () => true
+  ): Promise<{ id: number; title: string }> {
+    const response = await this.api.get(`${API}/platform-cle/v1/authoring/programs`, {
+      headers: this.headers,
+    });
+
+    const { programs } = (await response.json()) as {
+      programs: { id: number; title: string; status: string }[];
+    };
+
+    for (const programme of programs.filter((item) => item.status === "publish")) {
+      if ((await this.nodesOfType(programme.id, "pcle_quiz")).some(wants)) {
+        return { id: programme.id, title: programme.title };
+      }
+    }
+
+    throw new Error("No published programme has a quiz to sit.");
+  }
+
+  /**
    * A programme's curriculum, as the builder sees it.
    *
    * Tests ask this rather than naming post ids: the ids differ between a
@@ -134,6 +162,10 @@ class WordPress {
     }
 
     return free;
+  }
+
+  async quizzesOf(programmeId: number): Promise<TreeNode[]> {
+    return this.nodesOfType(programmeId, "pcle_quiz");
   }
 
   async firstQuiz(programmeId: number): Promise<TreeNode> {

@@ -54,8 +54,9 @@ export default async function PeoplePage() {
 
       <Card className="mt-8 p-0">
         <CardContent className="overflow-x-auto p-0">
-          <table className="w-full min-w-[56rem] text-left">
-            <thead className="bg-zinc-50">
+          {/* On a phone each person is a stacked block, labelled, instead of a table that scrolls sideways. */}
+          <table className="w-full text-left max-md:block md:min-w-[56rem]">
+            <thead className="bg-zinc-50 max-md:hidden">
               <tr className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
                 <th className="py-3 pr-4 pl-6">Person</th>
                 <th className="py-3 pr-4">Role</th>
@@ -64,24 +65,24 @@ export default async function PeoplePage() {
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="max-md:block">
               {directory.people.map((person) => (
                 <tr
                   key={person.id}
-                  className="border-t border-zinc-100 align-top"
+                  className="border-t border-zinc-100 align-top max-md:block max-md:px-4 max-md:py-3"
                 >
-                  <td className="py-3 pr-4 pl-6">
+                  <td className="py-3 pr-4 pl-6 max-md:block max-md:px-0 max-md:py-1.5">
                     <div className="font-medium text-zinc-900">
                       {person.name}
                     </div>
                     <div className="text-xs text-zinc-500">{person.email}</div>
                   </td>
 
-                  <td className="py-3 pr-4 text-sm text-zinc-600">
+                  <td data-label="Role" className="py-3 pr-4 text-sm text-zinc-600 max-md:block max-md:px-0 max-md:py-1.5 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-semibold max-md:before:tracking-wide max-md:before:text-zinc-500 max-md:before:uppercase max-md:before:content-[attr(data-label)]">
                     {person.role_label}
                   </td>
 
-                  <td className="py-3 pr-4">
+                  <td data-label="Change" className="py-3 pr-4 max-md:block max-md:px-0 max-md:py-1.5 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-semibold max-md:before:tracking-wide max-md:before:text-zinc-500 max-md:before:uppercase max-md:before:content-[attr(data-label)]">
                     {person.editable ? (
                       <RoleChooser person={person} roles={directory.roles} />
                     ) : (
@@ -99,7 +100,7 @@ export default async function PeoplePage() {
                   </td>
 
                   {isAdmin && (
-                    <td className="py-3">
+                    <td data-label="Plan" className="py-3 max-md:block max-md:px-0 max-md:py-1.5 max-md:before:mb-1 max-md:before:block max-md:before:text-[11px] max-md:before:font-semibold max-md:before:tracking-wide max-md:before:text-zinc-500 max-md:before:uppercase max-md:before:content-[attr(data-label)]">
                       {person.role === "pcle_student" ? (
                         <PersonPlan person={person} plans={plans} />
                       ) : (
