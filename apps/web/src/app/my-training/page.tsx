@@ -43,7 +43,6 @@ export default async function MyTrainingPage() {
     <PageShell
       code="P2"
       wide
-      theme="armory"
       hero={
         <RoomHero
           art="mine"

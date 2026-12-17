@@ -101,7 +101,7 @@ export default async function QuizPage({
       : { next: null };
 
   return (
-    <PageShell code="P6" wide theme="armory">
+    <PageShell code="P6" wide>
       {preview && <PreviewBanner programmeId={quiz.program?.id} />}
 
       <CoursePlayer

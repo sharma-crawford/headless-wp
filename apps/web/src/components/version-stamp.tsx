@@ -11,6 +11,9 @@
  * are what can be pasted into `git show`.
  */
 export default function VersionStamp() {
+  /* Build details are for the team: production readers never see them. */
+  if (process.env.VERCEL_ENV === "production") return null;
+
   const version = process.env.BUILD_VERSION ?? "0.0.0";
   const commit = process.env.BUILD_COMMIT ?? "unknown";
   const built = process.env.BUILD_TIME;

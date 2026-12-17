@@ -17,7 +17,7 @@ are part of that screen and use its code.
 In the code (`apps/web/src/components/screen-code.tsx`):
 
 - **Screens**: the `code` prop on `PageShell` (`components/page-shell.tsx`), or
-  `<PageCode>` directly on the two screens without the shared header (P0, P1).
+  `<PageCode>` directly on the screens that build their own frame (P0, P24 and the study rooms). P1 is the Castle when signed out, so it shares P24.
 - **Popups and dropdowns**: `<PopupCode>` as the last child of the popup's or
   menu's content.
 

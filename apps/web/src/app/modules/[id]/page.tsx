@@ -142,7 +142,7 @@ export default async function ModulePage({
     : { previous: null, next: null };
 
   return (
-    <PageShell code="P4" wide theme="armory">
+    <PageShell code="P4" wide>
       {preview && <PreviewBanner programmeId={courseModule.program?.id} />}
 
       <CoursePlayer

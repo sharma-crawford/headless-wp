@@ -44,7 +44,7 @@ export default async function LoginPage({
   const passwordChanged = params.changed === "password";
 
   return (
-    <div className="armory-theme flex flex-1 flex-col bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       <ArmoryNav />
       <main className="grid flex-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <BrandPanel />

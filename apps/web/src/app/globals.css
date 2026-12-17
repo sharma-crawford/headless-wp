@@ -1,33 +1,90 @@
 @import "tailwindcss";
 @import "@pcle/ui/globals.css";
 @import "../../public/castle-resources/armory/tokens.css";
-@import "./armory-theme.css";
 @import "./room-themes.css";
 @source "../../../../libs/ui/src";
 
 /*
- * `serif` names the heading face, which is no longer a serif: it is Jost, as
- * on thepen-and-swordkc.org. The name stays because a dozen screens already
- * write `font-serif` for headings, and the same trick as `zinc` (see
- * @pcle/ui's globals.css) moves them all at once.
+ * One look for the whole site: the Castle's (tokens.css). Everything below
+ * re-points the design system's scales and tokens at those values, once, on
+ * the root, so no screen has to opt in.
+ *
+ * `zinc` and `brand` keep their names because dozens of screens write
+ * `text-zinc-600` and `bg-brand-600`; redefining the scales moves them all at
+ * once (the same trick @pcle/ui's globals uses). In this app "zinc" is the
+ * Castle's navy-tinted neutral and "brand" is its blue ramp.
  */
-@theme inline {
-  --font-sans: var(--font-figtree);
-  --font-serif: var(--font-jost);
+@theme static {
+  --font-sans: var(--armory-font-ui);
+  --font-serif: var(--armory-font);
   --font-mono: var(--font-geist-mono);
+
+  --color-zinc-50: var(--armory-tint-soft);
+  --color-zinc-100: var(--armory-tint);
+  --color-zinc-200: #dbe6ec;
+  --color-zinc-300: var(--armory-line);
+  --color-zinc-400: #8398a7;
+  --color-zinc-500: #5b6e7c;
+  --color-zinc-600: var(--armory-muted);
+  --color-zinc-700: #2b4559;
+  --color-zinc-800: var(--armory-ink);
+  --color-zinc-900: #0f2f4a;
+  --color-zinc-950: var(--armory-navy);
+
+  --color-brand-50: var(--armory-tint-soft);
+  --color-brand-100: var(--armory-tint);
+  --color-brand-200: var(--armory-tint-hover);
+  --color-brand-300: var(--armory-pale);
+  --color-brand-400: var(--armory-blue);
+  --color-brand-500: var(--armory-blue);
+  --color-brand-600: var(--armory-deep);
+  --color-brand-700: #0f3552;
+  --color-brand-800: var(--armory-navy);
+  --color-brand-900: var(--armory-navy);
+  --color-brand-950: #051a2d;
+}
+
+/* Castle shape: square-ish corners, hairline borders, no soft shadows. */
+@theme inline {
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+}
+
+:root {
+  --background: var(--armory-paper);
+  --foreground: var(--armory-navy);
+  --card: var(--armory-paper);
+  --card-foreground: var(--armory-navy);
+  --popover: var(--armory-paper);
+  --popover-foreground: var(--armory-navy);
+  --primary: var(--armory-navy);
+  --primary-foreground: var(--armory-paper);
+  --secondary: var(--armory-tint);
+  --secondary-foreground: var(--armory-navy);
+  --muted: var(--armory-tint);
+  --muted-foreground: var(--armory-muted);
+  --accent: var(--armory-tint);
+  --accent-foreground: var(--armory-navy);
+  --border: var(--armory-line);
+  --input: var(--armory-line);
+  --ring: var(--armory-blue);
+  --radius: 4px;
 }
 
 /*
- * Page and section headings are set in the heading face everywhere, so no
- * screen has to remember to ask for it. Card titles and form labels stay in the sans —
- * those are interface, not headings.
+ * Headings are the Castle's: Georgia, regular weight, no tracking. Unlayered
+ * on purpose, so a stray `font-semibold` on a heading cannot undo it.
+ * Card titles and form labels are interface, not headings, and stay in the
+ * body face.
  */
-@layer base {
-  h1,
-  h2 {
-    font-family: var(--font-serif), system-ui, sans-serif;
-    letter-spacing: -0.005em;
-  }
+h1,
+h2,
+h3 {
+  font-family: var(--armory-font);
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 /*
@@ -50,7 +107,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--armory-font-ui);
 }
 
 /*

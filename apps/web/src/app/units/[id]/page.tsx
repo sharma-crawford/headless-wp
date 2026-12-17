@@ -36,7 +36,7 @@ export default async function UnitPage({
   const program = await outlineFor(unit.program?.id, preview);
 
   return (
-    <PageShell code="P5" wide theme="armory">
+    <PageShell code="P5" wide>
       {preview && <PreviewBanner programmeId={unit.program?.id} />}
 
       <CoursePlayer

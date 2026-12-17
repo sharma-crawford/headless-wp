@@ -46,3 +46,4 @@
 .trigger:focus-visible{outline:3px solid var(--blue);outline-offset:5px}
 .triggerName{max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.trigger{padding-left:10px}.triggerName{max-width:11ch}}
+@media(max-width:760px){.header{min-height:0;padding-top:8px;padding-bottom:6px;gap:4px}.brand small{display:none}.header nav a{padding:4px 0}}

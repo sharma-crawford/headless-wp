@@ -74,7 +74,6 @@ export default async function ProgramPage({
     <PageShell
       code="P3"
       wide
-      theme="armory"
       hero={
         <RoomHero
           art="library"

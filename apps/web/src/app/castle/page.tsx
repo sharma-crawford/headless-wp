@@ -60,7 +60,7 @@ export default async function CastlePage() {
   if (upcoming) stops.push(["Live soon", upcoming]);
   if (newest) stops.push(["Newest", newest]);
   const next = stops.length === 0 ? null : (
-    <div className="armory-theme grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {stops.map(([label, program]) => (
         <div key={label}>
           <p className="mb-2 text-xs font-semibold tracking-[0.14em] text-brand-700 uppercase">{label}</p>

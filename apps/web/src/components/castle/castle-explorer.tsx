@@ -113,7 +113,7 @@ export default function CastleExplorer({ library = null, next = null, catalogueU
 
       {view === "list" && <RoomFrame art="library" name="The Library" title="Library" purpose="Learn: every course and webinar, free and paid." back="#courtyard" headingRef={heading}>
         {notice}
-        <div className="armory-theme">{library}</div>
+        <div>{library}</div>
       </RoomFrame>}
 
       {room && <RoomFrame art={view as "council" | "training"} name={room.room} title={room.title} purpose={room.description} back="#courtyard" headingRef={heading}>

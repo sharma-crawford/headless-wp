@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Figtree, Geist_Mono, Jost } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 
 import { TooltipProvider } from "@pcle/ui/components/tooltip";
 
@@ -9,21 +9,7 @@ import { getColourSettings } from "@/lib/wordpress";
 
 import "./globals.css";
 
-/*
- * The Pen & Sword's own pairing, so the Armory reads as part of the same
- * organisation: Jost, a geometric sans, for headings, and Figtree for
- * everything else. Mono stays Geist — it only draws screen codes.
- */
-const figtree = Figtree({
-  variable: "--font-figtree",
-  subsets: ["latin"],
-});
-
-const jost = Jost({
-  variable: "--font-jost",
-  subsets: ["latin"],
-});
-
+/* Headings and body use the Castle faces (tokens.css); mono only draws screen codes. */
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -58,7 +44,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${figtree.variable} ${jost.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistMono.variable} h-full antialiased`}
       data-colour-mark={colours.mark}
     >
       <body className="min-h-full flex flex-col">

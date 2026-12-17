@@ -21,7 +21,7 @@ export default async function ResetPasswordPage({
   const key = typeof params.key === "string" ? params.key : "";
 
   return (
-    <div className="armory-theme flex flex-1 flex-col bg-white">
+    <div className="flex flex-1 flex-col bg-white">
       <ArmoryNav />
       <main className="flex flex-1 items-center justify-center px-4 py-16 sm:px-6">
         {login && key ? (

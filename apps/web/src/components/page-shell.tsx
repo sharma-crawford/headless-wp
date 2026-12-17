@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@pcle/ui/lib/utils";
@@ -25,7 +24,6 @@ export default async function PageShell({
   children,
   code,
   wide = false,
-  theme,
   hero,
 }: {
   children: ReactNode;
@@ -41,8 +39,6 @@ export default async function PageShell({
    * clipped in it.
    */
   wide?: boolean;
-  /** `armory` puts the screen on the Castle fonts and colours (see armory-theme.css). Learner screens only. */
-  theme?: "armory";
   /** A full-width band under the header (a place's hero), before the content column. */
   hero?: ReactNode;
 }) {
@@ -61,7 +57,7 @@ export default async function PageShell({
       version stamp as its last child; a screen-height shell would push that
       below the fold on every page, which is a footer nobody ever reads.
     */
-    <div className={cn("flex flex-1 flex-col bg-zinc-50", theme === "armory" && "armory-theme")}>
+    <div className="flex flex-1 flex-col bg-zinc-50">
       <ArmoryNav signedIn={signedIn} account={account} />
       {hero}
 
@@ -79,44 +75,3 @@ export default async function PageShell({
     </div>
   );
 }
-
-/** The site's mark: goes to the menu, like every wordmark. */
-export function Wordmark({
-  inverted = false,
-  compact = true,
-}: {
-  inverted?: boolean;
-  /** Only the mark on a phone, so the header's links keep the room. */
-  compact?: boolean;
-}) {
-  return (
-    <Link
-      href="/"
-      aria-label="The Armory, menu"
-      className={cn(
-        "group flex shrink-0 items-center gap-2.5",
-        inverted ? "text-white" : "text-brand-900"
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "grid size-8 place-items-center rounded-md font-serif text-sm font-semibold",
-          inverted ? "bg-white text-brand-900" : "bg-brand-600 text-white"
-        )}
-      >
-        A
-      </span>
-      <span
-        className={cn(
-          "font-serif text-lg leading-none font-semibold tracking-tight",
-          compact && "hidden sm:inline"
-        )}
-      >
-        The <span className={inverted ? "text-brand-300" : "text-brand-600"}>Armory</span>
-      </span>
-    </Link>
-  );
-}
-
-/** A round badge with the reader's initials, beside Account. */

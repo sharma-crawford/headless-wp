@@ -1,17 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { Button } from "@pcle/ui/components/button";
 import { Card, CardContent } from "@pcle/ui/components/card";
-import { cn } from "@pcle/ui/lib/utils";
 
-import { logoutAction } from "@/app/actions/auth";
-import { Wordmark } from "@/components/page-shell";
-import { PageCode } from "@/components/screen-code";
+import PageShell from "@/components/page-shell";
 import { isAuthenticated } from "@/lib/auth";
 import { decodeEntities } from "@/lib/html";
 import { pathsFor, type Path } from "@/lib/navigation";
 import { wordpressFetch } from "@/lib/wordpress";
+
+import CastlePage from "./castle/page";
 
 /*
  * Never prerendered. What this page shows depends on who is asking — the
@@ -87,14 +85,16 @@ function PathCard({ path }: { path: Path }) {
 /**
  * The front door.
  *
- * It used to be the site's name and tagline and nothing else — the only screen
- * in the app with nothing to click, so anyone arriving read a sentence and
- * stopped. What someone needs here depends entirely on who they are, and the
- * server already knows: whether they are signed in, and whether they teach.
+ * Signed out, it is the Castle: the one entrance every reader starts from, in
+ * the same header and frame as the rest of the site. Signed in, what someone
+ * needs depends on who they are, and the server already knows: whether they
+ * teach decides which paths are offered.
  */
 export default async function Home() {
   const signedIn = await isAuthenticated();
-  const paths = signedIn ? await pathsFor() : [];
+  if (!signedIn) return <CastlePage />;
+
+  const paths = await pathsFor();
 
   /*
    * A participant's menu is not a choice worth stopping for.
@@ -116,105 +116,21 @@ export default async function Home() {
   const site = await getWordPressSite();
 
   return (
-    <main className="flex flex-1 flex-col bg-zinc-50">
-      <section
-        className={cn(
-          "bg-brand-900 text-white",
-          /* Signed out, the hero is the whole page: nothing waits below it. */
-          !signedIn && "flex flex-1 flex-col"
-        )}
-        style={{
-          backgroundImage:
-            "radial-gradient(80% 90% at 0% 0%, rgb(255 255 255 / 0.12), transparent 60%), radial-gradient(60% 80% at 100% 100%, oklch(65.5% 0.121 222.8 / 0.45), transparent 70%)",
-        }}
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-          <Wordmark inverted compact={false} />
-
-          {/*
-            The way out. Every other screen carries the shared header; this
-            one carries its own, and it is where signing in lands.
-          */}
-          {signedIn && (
-            <form action={logoutAction}>
-              <Button
-                type="submit"
-                variant="ghost"
-                className="text-brand-100 hover:bg-white/10 hover:text-white"
-              >
-                Log out
-              </Button>
-            </form>
-          )}
-        </div>
-
-        <div
-          className={cn(
-            "mx-auto w-full max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-24",
-            !signedIn && "my-auto"
-          )}
-        >
-          <p className="text-xs font-semibold tracking-[0.14em] text-brand-300 uppercase">
-            Continuing Legal Education
-          </p>
-          <h1 className="mt-3 max-w-3xl text-4xl leading-tight font-semibold sm:text-5xl">
-            {decodeEntities(site.name)}
-          </h1>
-
-          {site.description !== "" && (
-            <p className="mt-4 max-w-2xl text-lg text-brand-100 sm:text-xl">
-              {decodeEntities(site.description)}
-            </p>
-          )}
-
-          {!signedIn && (
-            <div className="mt-10 flex flex-wrap items-center gap-4">
-              <Button
-                className="h-11 bg-brand-400 px-6 text-base text-brand-950 hover:bg-brand-300"
-                nativeButton={false}
-                render={<Link href="/castle" />}
-              >
-                Explore the castle
-              </Button>
-
-              <Button
-                variant="outline"
-                className="h-11 border-white/30 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
-                nativeButton={false}
-                render={<Link href="/castle#list" />}
-              >
-                Browse the Library
-              </Button>
-
-              <Button
-                variant="outline"
-                className="h-11 border-white/30 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
-                nativeButton={false}
-                render={<Link href="/login" />}
-              >
-                Sign in
-              </Button>
-
-              <p className="text-sm text-brand-200">
-                Course materials are available to enrolled participants.
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {signedIn && (
-        <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-          <h2 className="text-2xl font-semibold text-zinc-950">Where to next?</h2>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {paths.map((path) => (
-              <PathCard key={path.href} path={path} />
-            ))}
-          </div>
-        </section>
+    <PageShell code="P1" wide>
+      <p className="text-xs font-semibold tracking-[0.14em] text-brand-700 uppercase">
+        Continuing Legal Education
+      </p>
+      <h1 className="mt-2 text-4xl sm:text-5xl">{decodeEntities(site.name)}</h1>
+      {site.description !== "" && (
+        <p className="mt-3 max-w-2xl text-lg text-zinc-600">{decodeEntities(site.description)}</p>
       )}
 
-      <PageCode code="P1" />
-    </main>
+      <h2 className="mt-10 text-2xl">Where to next?</h2>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {paths.map((path) => (
+          <PathCard key={path.href} path={path} />
+        ))}
+      </div>
+    </PageShell>
   );
 }
