@@ -98,7 +98,9 @@ test.describe("The path a participant walks", () => {
   });
 
   test("sitting a quiz and being told how it went", async ({ page }) => {
-    const quiz: TreeNode = await wordpress.firstQuiz(programme.id);
+    const withQuiz = await wordpress.programmeWithQuiz();
+    await wordpress.enrol(withQuiz.id, participantEmail);
+    const quiz: TreeNode = await wordpress.firstQuiz(withQuiz.id);
 
     await signIn(page, people.participant);
     await page.goto(`/quizzes/${quiz.id}`);
@@ -163,7 +165,14 @@ test.describe("The path a participant walks", () => {
   });
 
   test("an optional question can be left blank", async ({ page }) => {
-    const quiz = await wordpress.firstQuiz(programme.id);
+    // The demo seeder's quiz is the one with a written question that is optional.
+    const withQuiz = await wordpress.programmeWithQuiz((node) =>
+      node.title.endsWith("check your understanding")
+    );
+    await wordpress.enrol(withQuiz.id, participantEmail);
+    const quiz = (await wordpress.quizzesOf(withQuiz.id)).find((node) =>
+      node.title.endsWith("check your understanding")
+    )!;
 
     await signIn(page, people.participant);
     await page.goto(`/quizzes/${quiz.id}`);
