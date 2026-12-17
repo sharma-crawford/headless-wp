@@ -200,7 +200,7 @@ Dependency-free, exits non-zero on failure, and runs in CI on every push
 npm run test:e2e --workspace=apps/web
 ```
 
-44 Playwright tests covering signing in, what each role is offered,
+102 Playwright tests covering signing in, what each role is offered,
 managing a cohort, the builder, and the participant's path from My Training
 through a module to a quiz — against the same running WordPress, because what they
 check is precisely what depends on it. They sign in as the demo accounts
@@ -347,7 +347,7 @@ what to *offer*, never what to *allow*.
 Two things worth knowing before adding screens:
 
 - **Decode entities on text you render.** WordPress returns HTML-encoded strings (`Pen &amp; Sword`), and React escapes them again, so the entity shows up on screen. Pass plain-text fields through `decodeEntities()` (`src/lib/html.ts`). Never apply it to `content.rendered` — that is real HTML, and decoding it would turn an escaped `&lt;script&gt;` back into a live tag.
-- **The token lasts 7 days and cannot be revoked.** Logging out deletes the cookie, but the token stays valid until it expires. Shorten it and add refresh before any of this is exposed publicly.
+- **The token lasts 7 days.** Changing or resetting a password revokes every earlier token (a generation number is stamped into each one; see `account.php`). Logging out only deletes the cookie, so a copied token stays valid until the password changes or it expires. Shorten it and add refresh before any of this is exposed publicly.
 
 ## Shared UI library
 

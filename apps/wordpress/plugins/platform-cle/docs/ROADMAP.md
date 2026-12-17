@@ -26,7 +26,7 @@ What remains is of three kinds, and only the first is engineering:
   confirmations, session reminders, password resets — leaves the server with
   nothing vouching for it. This now gates more than it did: the frontend can
   create accounts, and the link to set a password travels by email.
-- ~~**Tests on `apps/web`.**~~ Closed: 44 Playwright tests run in CI against a
+- ~~**Tests on `apps/web`.**~~ Closed: 102 Playwright tests run in CI against a
   real WordPress, covering signing in, what each role is offered, and managing
   a cohort. What they do not cover yet is the builder and the participant's
   path through a programme to a quiz.
@@ -64,17 +64,17 @@ frontend; and end-to-end tests on `apps/web`.
 
 | | Host | Deploys by |
 |---|---|---|
-| Plugin + theme | `platform.thepen-and-swordkc.org` (SiteGround) | [`deploy-plugin.yml`](../../../../.github/workflows/deploy-plugin.yml), run by hand |
+| Plugin + theme | `platform.thepen-and-swordkc.org` (SiteGround) | [`deploy-plugin.yml`](../../../../.github/workflows/deploy-plugin.yml), on every merge that touches the plugin, or by hand |
 | Next.js app | `armory.thepen-and-swordkc.org` (Vercel) | itself, on every merge to `main` |
 
-Live since 18 September 2026. The asymmetry is the thing to remember: a merge
-publishes the app and does nothing to the plugin, so a change that spans both
-halves goes plugin-first or the app calls an endpoint that is not there yet.
+Live since 18 September 2026. The two halves deploy separately and can land in
+either order, so a change that spans both must keep the app working until the
+plugin is live, or the app calls an endpoint that is not there yet.
 The runbook, the secrets it needs and the guard rails are in
 [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Automatic plugin deploys on merge are written and commented out in that
-workflow, to enable once it has been driven by hand a few more times.
+Plugin deploys also run automatically on every merge to `main` that touches
+the plugin, after the smoke suite passes.
 
 ---
 
@@ -168,7 +168,7 @@ Severity: 🔴 blocker · 🟡 important · 🟢 fine.
 
 **Engineering practices**
 - 🟡→✅ No automated tests. **Fixed** for the plugin (`tests/smoke-test.php`,
-  654 assertions across 39 sections) and now for `apps/web` too: 44 Playwright
+  982 assertions across 50 sections) and now for `apps/web` too: 102 Playwright
   tests in `apps/web/e2e/`, run in CI against a real stack rather than a
   mocked backend — what they check is precisely what depends on WordPress.
   They arrange their own fixtures through the enrolment and people APIs
@@ -211,7 +211,7 @@ Goal: run the first real 4-week cohort safely.
 | 2 | Per-program REST guard (fix the no-op) | ✅ done + verified E2E |
 | 3 | Bulk enrollment by email | ✅ done + verified |
 | 4 | Emails (enrollment confirmation + session reminder) | ✅ done (`includes/emails.php`); verified via wp_mail capture. Needs SMTP on the host for real delivery. |
-| 5 | Smoke tests on access-control, progress, files, REST | ✅ done (`tests/smoke-test.php`, 654 assertions across 39 sections, dependency-free); green in CI on every push |
+| 5 | Smoke tests on access-control, progress, files, REST | ✅ done (`tests/smoke-test.php`, 982 assertions across 50 sections, dependency-free); green in CI on every push |
 | 6 | Deploy prep (health check + runbook) | ✅ done (`includes/health.php` + [DEPLOYMENT.md](DEPLOYMENT.md)), and since 18 Sep 2026 actually deployed: host, DNS and a deploy workflow all live. Backups remain unconfirmed. |
 
 ---

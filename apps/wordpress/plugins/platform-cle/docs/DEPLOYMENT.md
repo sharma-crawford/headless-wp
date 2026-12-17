@@ -185,7 +185,7 @@ Run these on production before announcing:
 - [ ] A cohort report renders and its CSV downloads.
 - [ ] Smoke tests pass on the server:
       `php wp-content/plugins/platform-cle/tests/smoke-test.php` → `exit 0`
-      (654 assertions across 39 sections).
+      (982 assertions across 50 sections).
 
 ## Rollback
 
