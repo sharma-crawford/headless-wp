@@ -26,6 +26,7 @@ import { StateBadge } from "@/components/state-badge";
 import { reorderAction } from "@/app/actions/authoring";
 import type { Swatch } from "@/lib/colours";
 import { decodeEntities } from "@/lib/html";
+import { releaseLabel } from "@/lib/sessions";
 import type { NodeType, TreeNode } from "@/lib/types";
 
 /**
@@ -139,7 +140,8 @@ export default function NodeRow({
   inheritedFrom: string;
   children?: React.ReactNode;
 }) {
-  const isDraft = node.status !== "publish";
+  const held = node.status === "future";
+  const isDraft = node.status !== "publish" && !held;
   const descendants = countDescendants(node);
   const title = decodeEntities(node.title);
 
@@ -189,7 +191,11 @@ export default function NodeRow({
         {summary && <p className="mt-0.5 text-xs text-zinc-500">{summary}</p>}
       </div>
 
-      {isDraft ? (
+      {held ? (
+        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">
+          Opens {node.release_at ? releaseLabel(node.release_at) : "later"}
+        </span>
+      ) : isDraft ? (
         <StateBadge state="draft" />
       ) : (
         !isUnit && (
@@ -221,6 +227,7 @@ export default function NodeRow({
           nodeId={node.id}
           title={title}
           isDraft={isDraft}
+          held={held}
           descendants={descendants}
         />
       </span>

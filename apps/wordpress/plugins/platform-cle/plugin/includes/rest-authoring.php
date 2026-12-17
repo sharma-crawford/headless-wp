@@ -259,6 +259,11 @@ function pcle_authoring_shape_node( $post ) {
 		$node['join_url']  = pcle_get_event_join_url( $post->ID );
 	}
 
+	// When a held unit or module opens; empty unless it is held.
+	if ( in_array( $post->post_type, pcle_release_types(), true ) ) {
+		$node['release_at'] = pcle_get_release_at( $post );
+	}
+
 	// What the public catalogue shows of it (catalogue.php, plans.php).
 	if ( 'pcle_program' === $post->post_type ) {
 		$node['topics'] = pcle_get_program_topics( $post->ID );
@@ -807,6 +812,36 @@ function pcle_authoring_update_node( $request ) {
 	}
 
 	/*
+	 * Scheduled release (release.php). A date holds a unit or module until
+	 * then; "" opens it now. Publishing a held item without a date also opens
+	 * it now, because WordPress would otherwise quietly hold it again for the
+	 * date it still carries.
+	 */
+	$release = $request['release_at'];
+
+	if ( null === $release && 'publish' === ( $changes['post_status'] ?? '' ) && 'future' === get_post_status( $id ) ) {
+		$release = '';
+	}
+
+	if ( null !== $release ) {
+		if ( '' !== trim( (string) $release ) && isset( $changes['post_status'] ) && 'publish' !== $changes['post_status'] ) {
+			return new WP_Error(
+				'pcle_release_needs_publish',
+				__( 'A release date holds something that is published. Publish it, or clear the date.', 'platform-cle' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$released = pcle_release_changes( $id, (string) $release );
+
+		if ( is_wp_error( $released ) ) {
+			return $released;
+		}
+
+		$changes = array_merge( $changes, $released );
+	}
+
+	/*
 	 * Before anything else is written, because it is the one change here
 	 * that can be refused for a reason the author has to act on — a second
 	 * unit in the way — and a half-applied edit would hide that.
@@ -912,7 +947,7 @@ function pcle_authoring_update_node( $request ) {
 		 * recolouring a programme should not make it "last edited" by
 		 * whoever chose the colour.
 		 */
-		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits' );
+		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'release_at', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits' );
 
 		if ( ! array_filter( $fields, fn( $field ) => null !== $request[ $field ] ) ) {
 			return rest_ensure_response( pcle_authoring_shape_node( get_post( $id ) ) );

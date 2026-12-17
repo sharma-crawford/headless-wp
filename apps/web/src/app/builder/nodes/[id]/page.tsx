@@ -14,6 +14,7 @@ import BodyEditor from "@/components/builder/body-editor";
 import ColourMenu from "@/components/colours/colour-menu";
 import { TypeIcon } from "@/components/builder/node-row";
 import QuizEditor from "@/components/builder/quiz-editor";
+import ReleaseForm from "@/components/builder/release-form";
 import { NODE_BADGES } from "@/components/builder/node-labels";
 import PageShell from "@/components/page-shell";
 import WpContent from "@/components/wp-content";
@@ -21,6 +22,7 @@ import { KindBadge, StateBadge } from "@/components/state-badge";
 import { saveBodyAction, setStatusAction } from "@/app/actions/authoring";
 import { isAuthenticated } from "@/lib/auth";
 import { decodeEntities } from "@/lib/html";
+import { releaseLabel } from "@/lib/sessions";
 import type { NodeDetail } from "@/lib/types";
 import { getNode } from "@/lib/wordpress";
 
@@ -47,7 +49,8 @@ export default async function BuilderNodePage({
 
   const title = decodeEntities(node.title);
 
-  const isDraft = node.status !== "publish";
+  const held = node.status === "future";
+  const isDraft = node.status !== "publish" && !held;
 
   return (
     <PageShell code="P11" wide>
@@ -78,7 +81,13 @@ export default async function BuilderNodePage({
             ) : (
               <KindBadge kind={node.type} className="uppercase tracking-wide" />
             )}
-            <StateBadge state={isDraft ? "draft" : "published"} />
+            {held ? (
+              <Badge variant="outline" className="bg-sky-100 text-sky-900">
+                Held until {node.release_at ? releaseLabel(node.release_at) : "its date"}
+              </Badge>
+            ) : (
+              <StateBadge state={isDraft ? "draft" : "published"} />
+            )}
           </div>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -104,6 +113,14 @@ export default async function BuilderNodePage({
           </Button>
         </ActionForm>
       </div>
+
+      {(node.type === "pcle_unit" || node.type === "pcle_module") && (
+        <ReleaseForm
+          nodeId={node.id}
+          releaseAt={node.release_at ?? ""}
+          published={node.status === "publish" || held}
+        />
+      )}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0">

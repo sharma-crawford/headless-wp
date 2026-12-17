@@ -14,8 +14,10 @@ type Step = {
 };
 
 function stepsOf(program: Program): Step[] {
+  // A held module is not a step: nobody can open it, so "next" and "where to
+  // pick up" must walk past it.
   return program.units.flatMap((unit) =>
-    unit.modules.map((module) => ({ module, unit }))
+    unit.modules.filter((module) => !module.coming_soon).map((module) => ({ module, unit }))
   );
 }
 

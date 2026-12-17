@@ -718,6 +718,8 @@ async function updateNode(
   changes: {
     title?: string;
     status?: string;
+    /** Units and modules: a local date and time to hold it until, or "" to open it now. */
+    release_at?: string;
     /** Authored text. The server builds the markup; we never send HTML. */
     body?: string;
     excerpt?: string;

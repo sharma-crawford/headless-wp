@@ -109,11 +109,14 @@ export function NodeMenu({
   nodeId,
   title,
   isDraft,
+  held = false,
   descendants,
 }: {
   nodeId: number;
   title: string;
   isDraft: boolean;
+  /** Published but held until a date. */
+  held?: boolean;
   descendants: number;
 }) {
   const [statusState, statusAction] = useActionState(setStatusAction, {});
@@ -136,13 +139,13 @@ export function NodeMenu({
             <input
               type="hidden"
               name="status"
-              value={isDraft ? "publish" : "draft"}
+              value={isDraft || held ? "publish" : "draft"}
             />
             <DropdownMenuItem
               nativeButton
               render={<button type="submit" className="w-full" />}
             >
-              {isDraft ? "Publish" : "Return to draft"}
+              {held ? "Open now" : isDraft ? "Publish" : "Return to draft"}
             </DropdownMenuItem>
           </form>
 
