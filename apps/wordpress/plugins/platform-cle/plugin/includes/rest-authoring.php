@@ -259,6 +259,12 @@ function pcle_authoring_shape_node( $post ) {
 		$node['join_url']  = pcle_get_event_join_url( $post->ID );
 	}
 
+	// Whether a module shows a video, and whether that video has its text.
+	if ( 'pcle_module' === $post->post_type ) {
+		$node['has_video']      = pcle_module_has_video( $post );
+		$node['has_transcript'] = '' !== pcle_get_transcript( $post->ID );
+	}
+
 	// When a held unit or module opens; empty unless it is held.
 	if ( in_array( $post->post_type, pcle_release_types(), true ) ) {
 		$node['release_at'] = pcle_get_release_at( $post );
@@ -841,6 +847,15 @@ function pcle_authoring_update_node( $request ) {
 		$changes = array_merge( $changes, $released );
 	}
 
+	// A video's text alternative, validated before anything is written.
+	if ( null !== $request['transcript'] ) {
+		$transcribed = pcle_set_transcript( $id, (string) $request['transcript'] );
+
+		if ( is_wp_error( $transcribed ) ) {
+			return $transcribed;
+		}
+	}
+
 	/*
 	 * Before anything else is written, because it is the one change here
 	 * that can be refused for a reason the author has to act on — a second
@@ -947,7 +962,7 @@ function pcle_authoring_update_node( $request ) {
 		 * recolouring a programme should not make it "last edited" by
 		 * whoever chose the colour.
 		 */
-		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'release_at', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits' );
+		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'release_at', 'transcript', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits' );
 
 		if ( ! array_filter( $fields, fn( $field ) => null !== $request[ $field ] ) ) {
 			return rest_ensure_response( pcle_authoring_shape_node( get_post( $id ) ) );
@@ -1312,6 +1327,10 @@ function pcle_authoring_get_node( $request ) {
 	$node['editable']  = $body['editable'];
 	$node['preserved'] = $body['preserved'];
 	$node['excerpt']   = $post->post_excerpt;
+
+	if ( 'pcle_module' === $post->post_type ) {
+		$node['transcript'] = pcle_get_transcript( $post->ID );
+	}
 
 	// What the participant will actually see, so the editor can preview it
 	// without a second round trip and without a second renderer.

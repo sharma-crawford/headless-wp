@@ -60,6 +60,8 @@ That consistency is what makes no-code editing possible.
    releases it early. A unit that is held hides every module inside it. Staff see
    it whole in preview. Only units and modules can be held; a webinar already has
    its own live-session date.
+   A video is a link to YouTube, Vimeo or Google Drive, not an upload; write its
+   **Transcript** in the module too. Full steps: [adding-video.md](adding-video.md).
 5. Add a **quiz** to a module: questions, correct answers, a pass mark, and
    whether passing is required to complete the module.
 6. Open the programme's settings:

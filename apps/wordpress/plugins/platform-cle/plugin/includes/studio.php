@@ -67,6 +67,24 @@ function pcle_program_checklist( $program_id ) {
 		);
 	}
 
+	// A video with nothing written beside it is not usable by someone who cannot watch it.
+	$untranscribed = array_values(
+		array_filter(
+			$modules,
+			fn( $m ) => pcle_module_has_video( $m ) && '' === pcle_get_transcript( $m->ID )
+		)
+	);
+	$with_video    = array_filter( $modules, 'pcle_module_has_video' );
+	$items[]       = array(
+		'key'     => 'transcripts',
+		'label'   => $untranscribed
+			/* translators: %d: number of videos without a transcript. */
+			? sprintf( _n( '%d video has no transcript', '%d videos have no transcript', count( $untranscribed ), 'platform-cle' ), count( $untranscribed ) )
+			: ( $with_video ? __( 'Every video has a transcript', 'platform-cle' ) : __( 'No videos to transcribe', 'platform-cle' ) ),
+		'done'    => ! $untranscribed,
+		'node_id' => $untranscribed ? (int) $untranscribed[0]->ID : 0,
+	);
+
 	$items[] = array(
 		'key'     => 'credits',
 		'label'   => __( 'Credit hours entered', 'platform-cle' ),

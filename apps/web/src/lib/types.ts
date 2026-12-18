@@ -135,6 +135,8 @@ type ModuleDetail = {
   scenarios: ModuleResource[];
   templates: ModuleResource[];
   quizzes: QuizSummary[];
+  /** The written text of the module's video, or "" when there is none. */
+  transcript?: string;
 };
 
 /* ------------------------------------------------------------------ */
@@ -643,6 +645,9 @@ type TreeNode = Authorship & {
   starts_at?: string;
   /** Units and modules: when a held one opens, or "" when it is not held. */
   release_at?: string;
+  /** Modules: whether the body carries a video, and whether its text is written. */
+  has_video?: boolean;
+  has_transcript?: boolean;
   /** Scenarios only. */
   has_model_answer?: boolean;
   /** Quizzes only: how many questions have been written. */
@@ -739,6 +744,8 @@ type PreservedRegion = {
  * `editable` is always true and kept only so older callers keep working.
  */
 type NodeDetail = Omit<TreeNode, "questions"> & {
+  /** Modules: the transcript of the video, or "". */
+  transcript?: string;
   body: string;
   editable: boolean;
   preserved: PreservedRegion[];

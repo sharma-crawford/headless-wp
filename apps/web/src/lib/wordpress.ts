@@ -759,6 +759,8 @@ async function updateNode(
     status?: string;
     /** Units and modules: a local date and time to hold it until, or "" to open it now. */
     release_at?: string;
+    /** Modules: the text of the video, or "" to remove it. */
+    transcript?: string;
     /** Authored text. The server builds the markup; we never send HTML. */
     body?: string;
     excerpt?: string;
