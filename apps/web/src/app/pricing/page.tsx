@@ -7,6 +7,7 @@ import { cn } from "@pcle/ui/lib/utils";
 import PageShell from "@/components/page-shell";
 import { isAuthenticated } from "@/lib/auth";
 import type { HeldPlan, Plan } from "@/lib/types";
+import { subscribeAction } from "@/app/actions/billing";
 import { getMe, getPlans } from "@/lib/wordpress";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,16 @@ export const metadata: Metadata = {
 /**
  * Pricing (P21): every plan, side by side. Public.
  *
- * Nothing is sold here yet — payment is phase 7. Until then the way to a
- * plan is to ask, and the button says so rather than pretending to be a
- * checkout.
+ * A plan with a PayPal plan set up is bought here: the button starts a
+ * subscription and sends the person to PayPal to approve it. A plan without
+ * one says to ask an administrator, rather than pretending to be a checkout.
  */
-export default async function PricingPage() {
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const billingError = (await searchParams).billing_error;
   let plans: Plan[] = [];
 
   try {
@@ -61,6 +67,12 @@ export default async function PricingPage() {
         </p>
       </div>
 
+      {typeof billingError === "string" && (
+        <p role="alert" className="mx-auto mt-8 max-w-xl rounded-lg bg-red-50 px-4 py-3 text-center text-sm text-red-700">
+          {billingError}
+        </p>
+      )}
+
       {plans.length === 0 ? (
         <p className="mx-auto mt-12 max-w-xl rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-10 text-center text-zinc-600">
           Plans are being prepared.{" "}
@@ -93,8 +105,9 @@ export default async function PricingPage() {
       )}
 
       <p className="mx-auto mt-10 max-w-xl text-center text-sm text-zinc-500">
-        Online sign-up and payment are coming soon. Until then, contact your
-        programme administrator to join a plan.
+        {plans.some((plan) => plan.purchasable)
+          ? "Subscriptions are billed through PayPal and renew until you cancel. You keep access to the end of what you have paid for."
+          : "Online payment is coming soon. Until then, contact your programme administrator to join a plan."}
       </p>
     </PageShell>
   );
@@ -154,6 +167,13 @@ function PlanCard({
           <span className="flex h-11 items-center justify-center rounded-lg bg-emerald-50 font-semibold text-emerald-800">
             Your current plan
           </span>
+        ) : signedIn && plan.purchasable ? (
+          <form action={subscribeAction}>
+            <input type="hidden" name="plan" value={plan.id} />
+            <Button type="submit" variant={featured ? "default" : "outline"} className="h-11 w-full text-base">
+              Subscribe with PayPal
+            </Button>
+          </form>
         ) : signedIn ? (
           <span className="flex h-11 items-center justify-center rounded-lg bg-zinc-100 text-sm font-medium text-zinc-600">
             Ask your administrator to join

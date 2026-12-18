@@ -46,6 +46,18 @@ export default function PlanForm({
       </Field>
 
       <div className="sm:col-span-3">
+        <Field id={`${key}-paypal`} label="PayPal plan id (leave empty if not sold online)">
+          <Input
+            id={`${key}-paypal`}
+            name="paypal_plan_id"
+            defaultValue={plan?.paypal_plan_id}
+            placeholder="P-1AB23456CD789012E"
+            autoComplete="off"
+          />
+        </Field>
+      </div>
+
+      <div className="sm:col-span-3">
         <Field id={`${key}-description`} label="Description">
           <Input
             id={`${key}-description`}

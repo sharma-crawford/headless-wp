@@ -90,9 +90,14 @@ export default async function AccountPage() {
             "You don't hold a plan. Your programmes are the ones you are enrolled in."
           )}
         </p>
-        <Link href="/pricing" className="text-sm font-medium text-brand-700 hover:underline">
-          {plan ? "Compare plans" : "See plans"} →
-        </Link>
+        <span className="flex flex-wrap gap-x-5 gap-y-1">
+          <Link href="/account/billing" className="text-sm font-medium text-brand-700 hover:underline">
+            Billing →
+          </Link>
+          <Link href="/pricing" className="text-sm font-medium text-brand-700 hover:underline">
+            {plan ? "Compare plans" : "See plans"} →
+          </Link>
+        </span>
       </div>
 
       <Card className="mt-8">

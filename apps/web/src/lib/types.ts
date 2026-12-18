@@ -394,6 +394,8 @@ type Catalogue = {
 export type {
   ChecklistItem,
   Cohort,
+  Billing,
+  BillingSettings,
   HeldPlan,
   Plan,
   ProgramAccess,
@@ -473,6 +475,40 @@ type Plan = {
   programs: number;
   /** Administrators only: how many people hold it. */
   holders?: number;
+  /** Whether it can be bought online: a PayPal plan is set and payments are configured. */
+  purchasable?: boolean;
+  /** Administrators only: PayPal's id for the billing plan this is sold as. */
+  paypal_plan_id?: string;
+};
+
+/** A person's subscription, as their billing page shows it. */
+type Billing = {
+  configured: boolean;
+  subscribed: boolean;
+  /** PayPal's word: ACTIVE, SUSPENDED, CANCELLED, EXPIRED, or "". */
+  status: string;
+  plan: { id: string; name: string } | null;
+  /** The next charge date (or the end of what was paid), 'Y-m-d'. */
+  paid_through: string;
+  /** The last day the plan holds, grace included. */
+  access_until: string;
+  renews: boolean;
+  /** Past the date a payment was due, held only by the grace period. */
+  in_grace: boolean;
+  payment_failed: boolean;
+  grace_days: number;
+  can_cancel: boolean;
+};
+
+/** What an administrator sees about payments. Never the credentials. */
+type BillingSettings = {
+  grace_days: number;
+  grace_max: number;
+  grace_default: number;
+  configured: boolean;
+  webhook_ready: boolean;
+  mode: "live" | "sandbox";
+  webhook_url: string;
 };
 
 /** The plan someone holds. */
