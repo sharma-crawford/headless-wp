@@ -113,9 +113,16 @@ export default async function ProgramPage({
               <span aria-hidden="true">→</span>
             </Link>
           ) : finished ? (
-            <span className="inline-flex h-11 items-center rounded-lg bg-emerald-50 px-5 font-semibold text-emerald-800">
-              ✓ You&apos;ve completed every module
-            </span>
+            <>
+              <span className="inline-flex h-11 items-center rounded-lg bg-emerald-50 px-5 font-semibold text-emerald-800">
+                ✓ You&apos;ve completed every module
+              </span>
+              {!preview && (
+                <Link href={`/certificates/${program.id}`} className="inline-flex h-11 items-center rounded-lg border border-zinc-300 px-5 font-semibold text-zinc-800 hover:bg-zinc-50">
+                  Your certificate
+                </Link>
+              )}
+            </>
           ) : null}
         </div>
       </div>

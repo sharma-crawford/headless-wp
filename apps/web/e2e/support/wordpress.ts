@@ -320,6 +320,20 @@ class WordPress {
     return ((await response.json()) as { plans: { id: string; name: string; rank: number }[] }).plans;
   }
 
+  /** Makes a plan, so a test does not depend on one existing. Returns its id. */
+  async createPlan(name: string, rank: number): Promise<string> {
+    const response = await this.api.post(`${API}/platform-cle/v1/plans`, {
+      headers: this.headers,
+      data: { name, rank, price: "", description: "", features: [] },
+    });
+
+    if (!response.ok()) {
+      throw new Error(`Could not create plan ${name}: ${await response.text()}`);
+    }
+
+    return ((await response.json()) as { id: string }).id;
+  }
+
   async deletePlan(id: string): Promise<void> {
     await this.api.delete(`${API}/platform-cle/v1/plans/${id}`, { headers: this.headers });
   }

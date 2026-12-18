@@ -30,8 +30,55 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * One row per enrolled participant in a programme.
+ * Who is in a programme's cohort, and how they have access.
  *
+ * Enrolled people, and people whose current plan covers the programme. A plan
+ * holder who has opened and finished modules is as much a participant as someone
+ * enrolled by hand; leaving them out of the cohort report leaves them out of
+ * the record of who completed what.
+ *
+ * @param int $program_id Programme ID.
+ * @return array<int,array{enrolled_at:?string,access:string,plan:string}> Keyed by user ID.
+ *         access is 'enrolled', 'plan' or 'both'.
+ */
+function pcle_get_program_roster( $program_id ) {
+	global $wpdb;
+
+	$program_id = (int) $program_id;
+	$table      = pcle_enrollments_table();
+	$roster     = array();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table.
+	foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT user_id, enrolled_at FROM {$table} WHERE program_id = %d", $program_id ) ) as $row ) {
+		$roster[ (int) $row->user_id ] = array(
+			'enrolled_at' => $row->enrolled_at,
+			'access'      => 'enrolled',
+			'plan'        => '',
+		);
+	}
+
+	foreach ( pcle_get_program_plan_holder_ids( $program_id ) as $user_id ) {
+		$plan = pcle_get_user_plan( $user_id );
+
+		if ( isset( $roster[ $user_id ] ) ) {
+			$roster[ $user_id ]['access'] = 'both';
+			$roster[ $user_id ]['plan']   = $plan ? $plan['name'] : '';
+			continue;
+		}
+
+		$roster[ $user_id ] = array(
+			'enrolled_at' => null,
+			'access'      => 'plan',
+			'plan'        => $plan ? $plan['name'] : '',
+		);
+	}
+
+	return $roster;
+}
+
+/**
+ * One row per participant in a programme: enrolled, or holding a plan that covers it.
+  *
  * Rows carry the raw records, not conclusions. `undated` is the count of
  * completions with no recorded date (they predate timestamped storage), and
  * it is surfaced because a compliance record that silently omits it would
@@ -39,7 +86,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @param int $program_id Programme ID.
  * @return array<int,array{
- *     user:WP_User, enrolled_at:string|null, completed:int, total:int,
+ *     user:WP_User, enrolled_at:string|null, access:string, plan:string, completed:int, total:int,
  *     percent:int, finished:bool, completed_at:string|null, undated:int,
  *     attended:int, sessions:int, quizzes_passed:int, quizzes:int,
  *     required_outstanding:int
@@ -54,27 +101,15 @@ function pcle_get_program_report( $program_id ) {
 	$quizzes    = pcle_get_program_quiz_ids( $program_id );
 	$required   = pcle_get_program_required_quiz_ids( $program_id );
 
-	// 1) The roster, with when each enrollment happened.
-	$enrollments_table = pcle_enrollments_table();
+	// 1) The roster: who is in the cohort and how, with when each enrollment happened.
+	$roster = pcle_get_program_roster( $program_id );
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- custom table.
-	$enrollments = $wpdb->get_results(
-		$wpdb->prepare(
-			"SELECT user_id, enrolled_at FROM {$enrollments_table} WHERE program_id = %d",
-			$program_id
-		)
-	);
-
-	if ( ! $enrollments ) {
+	if ( ! $roster ) {
 		return array();
 	}
 
-	$user_ids   = array();
-	$enrolled_at = array();
-	foreach ( $enrollments as $row ) {
-		$user_ids[]                       = (int) $row->user_id;
-		$enrolled_at[ (int) $row->user_id ] = $row->enrolled_at;
-	}
+	$user_ids    = array_keys( $roster );
+	$enrolled_at = array_map( fn( $r ) => $r['enrolled_at'], $roster );
 
 	// 2) Progress for the whole cohort at once.
 	$progress = array();
@@ -175,6 +210,8 @@ function pcle_get_program_report( $program_id ) {
 		$report[ $id ] = array(
 			'user'        => $user,
 			'enrolled_at' => isset( $enrolled_at[ $id ] ) ? $enrolled_at[ $id ] : null,
+			'access'      => $roster[ $id ]['access'],
+			'plan'        => $roster[ $id ]['plan'],
 			'completed'   => $done,
 			'total'       => $total,
 			'percent'     => $total > 0 ? (int) round( ( $done / $total ) * 100 ) : 0,
@@ -197,6 +234,22 @@ function pcle_get_program_report( $program_id ) {
 	}
 
 	return $report;
+}
+
+/**
+ * How a participant has access, in words: "Enrolled", "Plan: Standard" or both.
+ *
+ * @param array $row A report row.
+ * @return string
+ */
+function pcle_report_access_label( $row ) {
+	$plan = '' !== $row['plan'] ? sprintf( /* translators: %s: plan name. */ __( 'Plan: %s', 'platform-cle' ), $row['plan'] ) : __( 'Plan', 'platform-cle' );
+
+	if ( 'both' === $row['access'] ) {
+		return __( 'Enrolled', 'platform-cle' ) . ' + ' . $plan;
+	}
+
+	return 'plan' === $row['access'] ? $plan : __( 'Enrolled', 'platform-cle' );
 }
 
 /**
@@ -233,6 +286,7 @@ function pcle_get_program_report_csv( $program_id ) {
 		__( 'Participant', 'platform-cle' ),
 		__( 'Email', 'platform-cle' ),
 		__( 'Enrolled on', 'platform-cle' ),
+		__( 'Access', 'platform-cle' ),
 		__( 'Modules completed', 'platform-cle' ),
 		__( 'Modules total', 'platform-cle' ),
 		__( 'Percent', 'platform-cle' ),
@@ -258,6 +312,7 @@ function pcle_get_program_report_csv( $program_id ) {
 			pcle_csv_safe( $row['user']->display_name ),
 			pcle_csv_safe( $row['user']->user_email ),
 			(string) $row['enrolled_at'],
+			pcle_csv_safe( pcle_report_access_label( $row ) ),
 			(string) $row['completed'],
 			(string) $row['total'],
 			(string) $row['percent'],
@@ -444,9 +499,11 @@ function pcle_render_reports_admin_page() {
 
 		printf(
 			'<td>%s</td>',
-			$row['enrolled_at']
-				? esc_html( date_i18n( $date_format, strtotime( $row['enrolled_at'] ) ) )
-				: '<span class="description">' . esc_html__( 'not recorded', 'platform-cle' ) . '</span>'
+			'plan' === $row['access']
+				? '<span class="description">' . esc_html( pcle_report_access_label( $row ) ) . '</span>'
+				: ( $row['enrolled_at']
+					? esc_html( date_i18n( $date_format, strtotime( $row['enrolled_at'] ) ) )
+					: '<span class="description">' . esc_html__( 'not recorded', 'platform-cle' ) . '</span>' )
 		);
 
 		printf(
@@ -561,6 +618,8 @@ function pcle_rest_get_report( $request ) {
 			'name'                 => $row['user']->display_name,
 			'email'                => $row['user']->user_email,
 			'enrolled_at'          => $row['enrolled_at'],
+			'access'               => $row['access'],
+			'plan'                 => $row['plan'],
 			'completed'            => (int) $row['completed'],
 			'total'                => (int) $row['total'],
 			'percent'              => (int) $row['percent'],
@@ -630,7 +689,8 @@ function pcle_rest_guard_participant( $request ) {
 		return $guard;
 	}
 
-	if ( ! pcle_is_enrolled( (int) $request['id'], (int) $request['user_id'] ) ) {
+	// In the cohort: enrolled, or holding a plan that covers it.
+	if ( ! isset( pcle_get_program_roster( (int) $request['id'] )[ (int) $request['user_id'] ] ) ) {
 		return new WP_Error( 'pcle_not_enrolled', __( 'That person is not enrolled in this programme.', 'platform-cle' ), array( 'status' => 404 ) );
 	}
 

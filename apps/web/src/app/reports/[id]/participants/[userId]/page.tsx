@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Card, CardContent } from "@pcle/ui/components/card";
@@ -99,6 +100,12 @@ export default async function ParticipantProgressPage({
             <ProgressBar progress={data.progress} label="Programme progress" />
           </div>
         </div>
+
+        <p className="mt-4 text-sm">
+          <Link href={`/certificates/${programId}?user=${userId}`} className="font-medium text-brand-700 hover:underline">
+            Review this participant&apos;s certificate
+          </Link>
+        </p>
 
         <p className="mt-5 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-900">
           Participants don&apos;t mark modules themselves. Mark each one here once

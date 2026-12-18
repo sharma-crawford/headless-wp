@@ -53,6 +53,12 @@ async function pathsFor(): Promise<Path[]> {
     },
   ];
 
+  paths.splice(2, 0, {
+    href: "/search",
+    label: "Search",
+    description: "Find a word or phrase in the courses and webinars you can open.",
+  });
+
   paths.push({ href: "/castle", label: "Castle", description: "The entrance: the Library, the Council Chamber and the Training Hall." });
 
   if (author) {

@@ -381,3 +381,105 @@ function pcle_handle_certificate_request() {
 	exit;
 }
 add_action( 'template_redirect', 'pcle_handle_certificate_request' );
+
+
+/* =========================================================================
+ * For the app
+ * ========================================================================= */
+
+/**
+ * What a reader may have of a certificate.
+ *
+ * The rule that keeps the scaffold's safety property intact once the app can
+ * fetch it: a participant is given a certificate only when it can be a real one.
+ * That is, the programme is finished AND accreditation is complete. A draft is a
+ * watermarked review copy; handing one to a participant would put a document
+ * that looks like a deliverable in the hands of someone who might file it. Staff
+ * may review drafts, for any participant, so the document can be checked before
+ * the gate opens.
+ *
+ * @param int $program_id Programme ID.
+ * @param int $user_id    Whose certificate.
+ * @param bool $staff     Whether the reader is staff reviewing it.
+ * @return array{status:string,html?:string,blockers?:string[],finished:bool}
+ */
+function pcle_certificate_for_reader( $program_id, $user_id, $staff ) {
+	$data     = pcle_get_certificate_data( $program_id, $user_id );
+	$blockers = $data['blockers'];
+
+	if ( $staff ) {
+		return array(
+			'status'   => $blockers ? 'draft' : 'available',
+			'finished' => (bool) $data['finished'],
+			'blockers' => $blockers,
+			'html'     => pcle_render_certificate( $program_id, $user_id ),
+		);
+	}
+
+	if ( ! $data['finished'] ) {
+		return array( 'status' => 'not_finished', 'finished' => false );
+	}
+
+	if ( $blockers ) {
+		// Without saying why: what is missing is the organisation's business.
+		return array( 'status' => 'not_issuable', 'finished' => true );
+	}
+
+	return array(
+		'status'   => 'available',
+		'finished' => true,
+		'html'     => pcle_render_certificate( $program_id, $user_id ),
+	);
+}
+
+/**
+ * Registers GET /certificates/<programme>[?user=].
+ */
+function pcle_register_certificate_route() {
+	register_rest_route(
+		'platform-cle/v1',
+		'/certificates/(?P<id>\d+)',
+		array(
+			'methods'             => 'GET',
+			'permission_callback' => fn() => is_user_logged_in(),
+			'callback'            => 'pcle_rest_get_certificate',
+		)
+	);
+}
+add_action( 'rest_api_init', 'pcle_register_certificate_route' );
+
+/**
+ * GET /certificates/<programme>.
+ *
+ * @param WP_REST_Request $request Request.
+ * @return WP_REST_Response|WP_Error
+ */
+function pcle_rest_get_certificate( $request ) {
+	$program_id = (int) $request['id'];
+
+	if ( 'pcle_program' !== get_post_type( $program_id ) || 'publish' !== get_post_status( $program_id ) ) {
+		return new WP_Error( 'pcle_not_found', __( 'Programme not found.', 'platform-cle' ), array( 'status' => 404 ) );
+	}
+
+	$staff   = pcle_user_is_staff();
+	$user_id = get_current_user_id();
+
+	if ( $request['user'] ) {
+		if ( ! $staff ) {
+			return new WP_Error( 'pcle_forbidden', __( 'You may only view your own certificate.', 'platform-cle' ), array( 'status' => 403 ) );
+		}
+
+		$user_id = (int) $request['user'];
+
+		if ( ! get_userdata( $user_id ) ) {
+			return new WP_Error( 'pcle_not_found', __( 'No such person.', 'platform-cle' ), array( 'status' => 404 ) );
+		}
+	}
+
+	if ( ! $staff && ! pcle_can_access_post( $program_id ) ) {
+		return new WP_Error( 'pcle_forbidden', __( 'You are not enrolled in this programme.', 'platform-cle' ), array( 'status' => 403 ) );
+	}
+
+	// Staff looking at their own is a review too, so only the participant path is gated.
+	return rest_ensure_response( pcle_certificate_for_reader( $program_id, $user_id, $staff ) );
+}

@@ -4717,6 +4717,241 @@ pcle_delete_plan( $ev_plan['id'] );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# Login rate limiting' );
+/* ------------------------------------------------------------------ */
+/*
+ * Wrong passwords lock the account they were tried against, for a window; a
+ * lock refuses the right password too; names that do not exist lock the same
+ * way; and "no such user" and "wrong password" are one answer.
+ */
+
+$lg_user = pcle_make_student();
+$created_users[] = $lg_user;
+$lg_login = get_userdata( $lg_user )->user_login;
+$lg_pass  = 'smoke-login-pass-' . wp_generate_password( 6, false );
+wp_set_password( $lg_pass, $lg_user );
+delete_transient( pcle_login_throttle_key( $lg_login ) );
+
+$lg_try = fn( $name, $pass ) => wp_authenticate( $name, $pass );
+
+$wrong = $lg_try( $lg_login, 'not-the-password' );
+pcle_ok( is_wp_error( $wrong ) && in_array( 'pcle_login_failed', $wrong->get_error_codes(), true ), 'a wrong password gets the one uniform failure' );
+$none = $lg_try( 'no-such-person-' . wp_generate_password( 6, false ), 'whatever' );
+pcle_eq( $none->get_error_code(), $wrong->get_error_code(), 'and so does a name that does not exist' );
+pcle_eq( $none->get_error_message(), $wrong->get_error_message(), 'in the same words' );
+pcle_ok( ! is_wp_error( $lg_try( $lg_login, $lg_pass ) ), 'the right password still works under the limit' );
+
+for ( $i = 0; $i < PCLE_LOGIN_MAX_FAILURES; $i++ ) {
+	$lg_try( $lg_login, 'guess-' . $i );
+}
+$locked = $lg_try( $lg_login, $lg_pass );
+pcle_ok( is_wp_error( $locked ) && 'pcle_login_locked' === $locked->get_error_code(), 'after too many wrong passwords the account refuses, even the right one' );
+pcle_ok( false !== strpos( $locked->get_error_message(), 'minute' ), 'and says for how long' );
+pcle_eq( $locked->get_error_data()['status'], 429, 'as a rate limit' );
+pcle_ok( pcle_login_locked_for( $lg_login ) > 0 && pcle_login_locked_for( $lg_login ) <= PCLE_LOGIN_WINDOW, 'the lock is bounded by the window' );
+pcle_ok( pcle_login_locked_for( strtoupper( $lg_login ) ) > 0, 'upper case does not get round it' );
+
+$left = pcle_login_locked_for( $lg_login );
+$lg_try( $lg_login, 'still-guessing' );
+pcle_ok( pcle_login_locked_for( $lg_login ) <= $left, 'guessing while locked does not extend the lock' );
+
+$ghost = 'ghost-' . wp_generate_password( 6, false );
+for ( $i = 0; $i < PCLE_LOGIN_MAX_FAILURES; $i++ ) {
+	$lg_try( $ghost, 'x' . $i );
+}
+pcle_ok( pcle_login_locked_for( $ghost ) > 0, 'a name that does not exist locks the same way, so the lock reveals nothing' );
+
+// Another person is not affected.
+$lg_other = pcle_make_student();
+$created_users[] = $lg_other;
+$lg_other_pass = 'smoke-other-pass-' . wp_generate_password( 6, false );
+wp_set_password( $lg_other_pass, $lg_other );
+pcle_ok( ! is_wp_error( $lg_try( get_userdata( $lg_other )->user_login, $lg_other_pass ) ), 'someone else can still sign in' );
+
+// The lock lapses.
+set_transient( pcle_login_throttle_key( $lg_login ), array( 'count' => PCLE_LOGIN_MAX_FAILURES, 'since' => time() - PCLE_LOGIN_WINDOW - 5 ), PCLE_LOGIN_WINDOW );
+pcle_eq( pcle_login_locked_for( $lg_login ), 0, 'when the window has passed the lock is gone' );
+pcle_ok( ! is_wp_error( $lg_try( $lg_login, $lg_pass ) ), 'and the right password works again' );
+
+// A success clears the count.
+for ( $i = 0; $i < PCLE_LOGIN_MAX_FAILURES - 1; $i++ ) {
+	$lg_try( $lg_login, 'g' . $i );
+}
+$lg_try( $lg_login, $lg_pass );
+for ( $i = 0; $i < PCLE_LOGIN_MAX_FAILURES - 1; $i++ ) {
+	$lg_try( $lg_login, 'h' . $i );
+}
+pcle_eq( pcle_login_locked_for( $lg_login ), 0, 'a successful sign-in starts the count again' );
+
+// The password check behind "change my password" is limited too.
+delete_transient( pcle_login_throttle_key( $lg_login ) );
+$lg_change = fn( $pw ) => pcle_account_call( $lg_user, '/password', array( 'current_password' => $pw, 'new_password' => 'a-brand-new-long-password-1' ) );
+for ( $i = 0; $i < PCLE_LOGIN_MAX_FAILURES; $i++ ) {
+	$lg_change( 'wrong-' . $i );
+}
+$blocked = $lg_change( $lg_pass );
+pcle_ok( 200 !== $blocked->get_status() && 'pcle_login_locked' === ( $blocked->get_data()['code'] ?? '' ), 'changing a password cannot be used to keep guessing the current one' );
+
+delete_transient( pcle_login_throttle_key( $lg_login ) );
+delete_transient( pcle_login_throttle_key( $ghost ) );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
+pcle_section( '# Plan holders in cohort reports' );
+/* ------------------------------------------------------------------ */
+/*
+ * A person whose plan covers a programme is in its cohort just as someone
+ * enrolled by hand is: in the report, in the CSV, and open to an instructor.
+ */
+
+$ph_plan = pcle_save_plan( array( 'name' => 'TEST Cohort Plan', 'rank' => 96 ) );
+$ph_prog = pcle_make_post( 'pcle_program', 'TEST Plan Cohort Programme' );
+$ph_unit = pcle_make_post( 'pcle_unit', 'TEST Plan Cohort Unit', array( '_pcle_program_id' => $ph_prog ) );
+$ph_mod  = pcle_make_post( 'pcle_module', 'TEST Plan Cohort Module', array( '_pcle_unit_id' => $ph_unit ) );
+array_push( $created_posts, $ph_prog, $ph_unit, $ph_mod );
+pcle_set_program_access( $ph_prog, 96 );
+$ph_enrolled = pcle_make_student();
+$ph_holder   = pcle_make_student();
+$ph_both     = pcle_make_student();
+$ph_lapsed   = pcle_make_student();
+array_push( $created_users, $ph_enrolled, $ph_holder, $ph_both, $ph_lapsed );
+pcle_enroll_user( $ph_prog, $ph_enrolled );
+pcle_enroll_user( $ph_prog, $ph_both );
+pcle_set_user_plan( $ph_holder, $ph_plan['id'], '' );
+pcle_set_user_plan( $ph_both, $ph_plan['id'], '2099-12-31' );
+pcle_set_user_plan( $ph_lapsed, $ph_plan['id'], '2000-01-01' );
+
+$roster = pcle_get_program_roster( $ph_prog );
+pcle_eq( $roster[ $ph_enrolled ]['access'], 'enrolled', 'someone enrolled is enrolled' );
+pcle_eq( $roster[ $ph_holder ]['access'], 'plan', 'someone whose plan covers it is in the cohort by plan' );
+pcle_eq( $roster[ $ph_holder ]['plan'], 'TEST Cohort Plan', 'and the plan is named' );
+pcle_eq( $roster[ $ph_both ]['access'], 'both', 'someone who is both is both' );
+pcle_ok( ! isset( $roster[ $ph_lapsed ] ), 'a plan that has run out no longer puts someone in the cohort' );
+pcle_ok( ! isset( $roster[ $student ] ), 'and nobody else is in it' );
+
+pcle_ok( $ph_mod && true, 'sanity' );
+pcle_mark_module_complete( $ph_mod, $ph_holder, $admin );
+$report = pcle_get_program_report( $ph_prog );
+pcle_eq( $report[ $ph_holder ]['completed'], 1, 'a plan holder\'s completions are in the report' );
+pcle_ok( $report[ $ph_holder ]['finished'], 'and their finishing' );
+pcle_eq( $report[ $ph_holder ]['access'], 'plan', 'with how they have access' );
+pcle_eq( $report[ $ph_enrolled ]['completed'], 0, 'while an enrolled person with none is still there' );
+
+$rest = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/reports/programs/{$ph_prog}" )->get_data();
+$ids  = array_column( $rest['participants'], null, 'id' );
+pcle_eq( $ids[ $ph_holder ]['access'], 'plan', 'the report route says so' );
+pcle_eq( $ids[ $ph_both ]['access'], 'both', 'for each' );
+
+$csv = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/reports/programs/{$ph_prog}/csv" )->get_data()['rows'];
+pcle_ok( in_array( 'Access', $csv[0], true ), 'the CSV has an Access column' );
+$col = array_search( 'Access', $csv[0], true );
+$labels = array_column( $csv, $col );
+pcle_ok( in_array( 'Plan: TEST Cohort Plan', $labels, true ) && in_array( 'Enrolled', $labels, true ) && in_array( 'Enrolled + Plan: TEST Cohort Plan', $labels, true ), 'carrying each way of having access' );
+
+pcle_eq( pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/reports/programs/{$ph_prog}/participants/{$ph_holder}" )->get_status(), 200, 'an instructor can open a plan holder\'s page' );
+pcle_eq( pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/reports/programs/{$ph_prog}/participants/{$ph_lapsed}" )->get_status(), 404, 'but not someone with no access at all' );
+
+pcle_delete_plan( $ph_plan['id'] );
+pcle_unenroll_user( $ph_prog, $ph_enrolled );
+pcle_unenroll_user( $ph_prog, $ph_both );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
+pcle_section( '# Search' );
+/* ------------------------------------------------------------------ */
+/*
+ * Search finds words in what a reader can open, and nothing else: not other
+ * programmes, not drafts, not held items. Transcripts are searched too.
+ */
+
+$sq_word  = 'zyxwvq' . wp_generate_password( 5, false, false );
+$sq_prog  = pcle_make_post( 'pcle_program', "TEST Search Programme {$sq_word}" );
+$sq_unit  = pcle_make_post( 'pcle_unit', 'TEST Search Unit', array( '_pcle_program_id' => $sq_prog ) );
+$sq_text  = pcle_make_post( 'pcle_module', 'TEST Search Reading', array( '_pcle_unit_id' => $sq_unit ), "Some long text about the {$sq_word} doctrine and more words after it." );
+$sq_vid   = pcle_make_post( 'pcle_module', 'TEST Search Video', array( '_pcle_unit_id' => $sq_unit ), 'Watch this.' );
+$sq_draft = pcle_make_post( 'pcle_module', "TEST Search Draft {$sq_word}", array( '_pcle_unit_id' => $sq_unit ), 'Draft text.' );
+wp_update_post( array( 'ID' => $sq_draft, 'post_status' => 'draft' ) );
+$sq_other = pcle_make_post( 'pcle_program', "TEST Search Elsewhere {$sq_word}" );
+array_push( $created_posts, $sq_prog, $sq_unit, $sq_text, $sq_vid, $sq_draft, $sq_other );
+pcle_set_transcript( $sq_vid, "The spoken words include {$sq_word} near the end." );
+pcle_enroll_user( $sq_prog, $student );
+
+$sq = fn( $uid, $q ) => pcle_authoring_call( $uid, 'GET', '/platform-cle/v1/search', array( 'q' => $q ) );
+$found = $sq( $student, $sq_word );
+pcle_eq( $found->get_status(), 200, 'an enrolled participant can search' );
+$got = array_column( $found->get_data()['results'], null, 'id' );
+pcle_ok( isset( $got[ $sq_prog ] ), 'it finds a programme by its title' );
+pcle_eq( $got[ $sq_prog ]['in'], 'title', 'and says it matched the title' );
+pcle_ok( isset( $got[ $sq_text ] ) && 'text' === $got[ $sq_text ]['in'], 'a module by its text' );
+pcle_ok( false !== stripos( $got[ $sq_text ]['snippet'], $sq_word ), 'with a snippet around the match' );
+pcle_ok( isset( $got[ $sq_vid ] ) && 'transcript' === $got[ $sq_vid ]['in'], 'a video by its transcript' );
+pcle_eq( $got[ $sq_text ]['program']['id'], $sq_prog, 'each result says which programme it is in' );
+pcle_ok( ! isset( $got[ $sq_other ] ), 'a programme they are not in is not shown' );
+pcle_ok( ! isset( $got[ $sq_draft ] ), 'and neither is a draft' );
+pcle_eq( array_column( $found->get_data()['results'], 'in' )[0], 'title', 'titles come first' );
+
+pcle_eq( $sq( $outsider, $sq_word )->get_data()['results'], array(), 'someone with no access finds nothing' );
+pcle_eq( $sq( 0, $sq_word )->get_status(), 401, 'signing in is required' );
+pcle_eq( $sq( $student, 'a' )->get_status(), 400, 'a one-letter search is refused' );
+pcle_eq( $sq( $student, 'no-such-phrase-' . wp_generate_password( 8, false, false ) )->get_data()['results'], array(), 'a search with no matches returns none' );
+pcle_ok( isset( array_column( $sq( $admin, $sq_word )->get_data()['results'], null, 'id' )[ $sq_other ] ), 'staff can find every published programme' );
+
+// Held content is not searchable until it opens.
+update_post_meta( $sq_text, '_pcle_release_probe', 1 );
+wp_update_post( array( 'ID' => $sq_text, 'post_status' => 'future', 'post_date' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS * 5 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS * 5 ) ) );
+$held = array_column( $sq( $student, $sq_word )->get_data()['results'], null, 'id' );
+pcle_ok( ! isset( $held[ $sq_text ] ), 'a module held for a date is not searched' );
+
+pcle_unenroll_user( $sq_prog, $student );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
+pcle_section( '# Certificates for the app' );
+/* ------------------------------------------------------------------ */
+/*
+ * The scaffold's safety property, now that the app can fetch it: a participant
+ * only ever gets a certificate that can be real. Staff can review drafts.
+ */
+
+$ce_prog = pcle_make_post( 'pcle_program', 'TEST Certificate Programme' );
+$ce_unit = pcle_make_post( 'pcle_unit', 'TEST Certificate Unit', array( '_pcle_program_id' => $ce_prog ) );
+$ce_mod  = pcle_make_post( 'pcle_module', 'TEST Certificate Module', array( '_pcle_unit_id' => $ce_unit ) );
+array_push( $created_posts, $ce_prog, $ce_unit, $ce_mod );
+pcle_enroll_user( $ce_prog, $student );
+$ce_get = fn( $uid, $params = array() ) => pcle_authoring_call( $uid, 'GET', "/platform-cle/v1/certificates/{$ce_prog}", $params );
+$ce_saved = get_option( PCLE_ACCREDITATION_OPTION, null );
+delete_option( PCLE_ACCREDITATION_OPTION );
+
+pcle_eq( $ce_get( 0 )->get_status(), 401, 'signing in is required' );
+pcle_eq( $ce_get( $outsider )->get_status(), 403, 'someone not in the programme is refused' );
+pcle_eq( $ce_get( $student )->get_data()['status'], 'not_finished', 'an unfinished programme has no certificate' );
+pcle_ok( ! isset( $ce_get( $student )->get_data()['html'] ), 'and none is sent' );
+
+pcle_mark_module_complete( $ce_mod, $student, $admin );
+$unissuable = $ce_get( $student )->get_data();
+pcle_eq( $unissuable['status'], 'not_issuable', 'finished but with no accreditation on file, a participant is told it is not issued yet' );
+pcle_ok( ! isset( $unissuable['html'] ) && ! isset( $unissuable['blockers'] ), 'and gets neither a draft nor the reasons' );
+
+$draft = $ce_get( $admin, array( 'user' => $student ) )->get_data();
+pcle_eq( $draft['status'], 'draft', 'staff can review a draft' );
+pcle_ok( ! empty( $draft['blockers'] ) && false !== strpos( $draft['html'], 'class="draft-banner"' ), 'with what is missing, and the draft marking on the document' );
+pcle_eq( $ce_get( $student, array( 'user' => $admin ) )->get_status(), 403, 'a participant cannot ask for someone else\'s' );
+
+update_option( PCLE_ACCREDITATION_OPTION, array( 'provider_name' => 'TEST Provider', 'provider_numbers' => array( 'KS' => '12345' ), 'signatory_name' => 'A Signer', 'signatory_title' => 'Director' ) );
+update_post_meta( $ce_prog, pcle_credit_hours_meta_key( 'ks' ), 1.0 );
+$real = $ce_get( $student )->get_data();
+pcle_eq( $real['status'], 'available', 'with accreditation and hours, the participant gets it' );
+pcle_ok( false !== strpos( $real['html'], 'TEST Provider' ) && false === strpos( $real['html'], 'class="draft-banner"' ), 'as a real document, not a draft' );
+
+if ( null === $ce_saved ) {
+	delete_option( PCLE_ACCREDITATION_OPTION );
+} else {
+	update_option( PCLE_ACCREDITATION_OPTION, $ce_saved );
+}
+pcle_unenroll_user( $ce_prog, $student );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();

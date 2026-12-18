@@ -7,6 +7,8 @@ import type {
   AuthoringProgram,
   Billing,
   BillingSettings,
+  CertificateResult,
+  SearchResponse,
   SubscriberReport,
   Plan,
   Catalogue,
@@ -49,6 +51,14 @@ class WordPressAuthError extends Error {
   constructor(message = "Invalid username or password.") {
     super(message);
     this.name = "WordPressAuthError";
+  }
+}
+
+/** Too many wrong passwords: WordPress is refusing sign-in for this account for a while. */
+class WordPressLockedError extends Error {
+  constructor(message = "Too many wrong passwords. Try again in a few minutes.") {
+    super(message);
+    this.name = "WordPressLockedError";
   }
 }
 
@@ -163,7 +173,14 @@ async function login(username: string, password: string): Promise<void> {
     throw new Error("WordPress is unavailable. Please try again later.");
   }
 
-  if (response.status === 403 || response.status === 401) {
+  if (response.status === 403 || response.status === 401 || response.status === 429) {
+    // The JWT plugin prefixes the code ("[jwt_auth] pcle_login_locked"); the plugin's own wording is shown.
+    const refusal = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+
+    if (refusal?.code?.includes("pcle_login_locked")) {
+      throw new WordPressLockedError(refusal.message?.replace(/<[^>]*>/g, "").trim() || undefined);
+    }
+
     throw new WordPressAuthError();
   }
 
@@ -324,6 +341,18 @@ async function verifySignup(key: string): Promise<{ login: string; key: string }
 }
 
 /** The signed-in person's subscription. */
+/** A programme's certificate for the signed-in reader, or (staff) for a participant. */
+async function getCertificate(programId: number, userId?: number): Promise<CertificateResult> {
+  return wordpressFetch(`/platform-cle/v1/certificates/${programId}${userId ? `?user=${userId}` : ""}`, {
+    auth: true,
+  }) as Promise<CertificateResult>;
+}
+
+/** Searches the content the signed-in reader can open. */
+async function searchContent(query: string): Promise<SearchResponse> {
+  return wordpressFetch(`/platform-cle/v1/search?q=${encodeURIComponent(query)}`, { auth: true }) as Promise<SearchResponse>;
+}
+
 /** Active subscribers by month, for administrators. */
 async function getSubscriberReport(): Promise<SubscriberReport> {
   return wordpressFetch("/platform-cle/v1/reports/subscribers", { auth: true }) as Promise<SubscriberReport>;
@@ -915,12 +944,15 @@ async function saveColourSettings(settings: ColourSettings): Promise<void> {
 }
 
 export {
+  WordPressLockedError,
   WORDPRESS_SITE_URL,
   wordpressFetch,
   login,
   logout,
   requestPasswordReset,
   resetPassword,
+  getCertificate,
+  searchContent,
   getSubscriberReport,
   getSubscriberReportCsv,
   getBilling,

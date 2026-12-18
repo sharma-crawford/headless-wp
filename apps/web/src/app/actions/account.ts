@@ -27,6 +27,7 @@ type AccountActionState = {
  */
 const REFUSALS: Record<string, string> = {
   pcle_wrong_password: "Your current password is not right.",
+  pcle_login_locked: "Too many wrong passwords. Wait a few minutes, then try again.",
   pcle_username_length: "A username is 3 to 60 characters long.",
   pcle_username_characters:
     "A username may use letters, numbers, dots, dashes and underscores — nothing else.",
