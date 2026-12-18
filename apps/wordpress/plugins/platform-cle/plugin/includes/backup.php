@@ -105,6 +105,10 @@ function pcle_backup_export_node( $post ) {
 		$node['color'] = $colour;
 	}
 
+	if ( 'pcle_module' === $post->post_type && '' !== pcle_get_transcript( $post->ID ) ) {
+		$node['transcript'] = pcle_get_transcript( $post->ID );
+	}
+
 	switch ( $post->post_type ) {
 		case 'pcle_program':
 			$node['credits']        = pcle_get_credit_hours( $post->ID );
@@ -365,6 +369,10 @@ function pcle_backup_restore_node( $node, $parent_id, $order, &$created ) {
 	// content matters, and the item simply inherits instead.
 	if ( isset( $node['color'] ) ) {
 		pcle_set_colour( $post_id, (string) $node['color'] );
+	}
+
+	if ( 'pcle_module' === $type && isset( $node['transcript'] ) ) {
+		pcle_set_transcript( $post_id, (string) $node['transcript'] );
 	}
 
 	switch ( $type ) {

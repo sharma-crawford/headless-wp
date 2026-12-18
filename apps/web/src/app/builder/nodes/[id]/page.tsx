@@ -15,6 +15,7 @@ import ColourMenu from "@/components/colours/colour-menu";
 import { TypeIcon } from "@/components/builder/node-row";
 import QuizEditor from "@/components/builder/quiz-editor";
 import ReleaseForm from "@/components/builder/release-form";
+import TranscriptForm from "@/components/builder/transcript-form";
 import { NODE_BADGES } from "@/components/builder/node-labels";
 import PageShell from "@/components/page-shell";
 import WpContent from "@/components/wp-content";
@@ -119,6 +120,14 @@ export default async function BuilderNodePage({
           nodeId={node.id}
           releaseAt={node.release_at ?? ""}
           published={node.status === "publish" || held}
+        />
+      )}
+
+      {node.type === "pcle_module" && (
+        <TranscriptForm
+          nodeId={node.id}
+          transcript={node.transcript ?? ""}
+          hasVideo={Boolean(node.has_video)}
         />
       )}
 

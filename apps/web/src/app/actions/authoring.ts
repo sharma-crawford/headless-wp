@@ -153,6 +153,27 @@ async function setStatusAction(
   return {};
 }
 
+/** Saves the written text of a module's video. Empty removes it. */
+async function saveTranscriptAction(
+  _prev: BuilderActionState,
+  formData: FormData
+): Promise<BuilderActionState> {
+  const id = readId(formData.get("id"));
+
+  if (!id) {
+    return { error: "That module could not be identified." };
+  }
+
+  try {
+    await updateNode(id, { transcript: String(formData.get("transcript") ?? "") });
+  } catch (error) {
+    return { error: describe(error) };
+  }
+
+  refresh();
+  return {};
+}
+
 /**
  * Holds a unit or module until a date, or opens it now.
  *
@@ -859,6 +880,7 @@ export {
   renameNodeAction,
   setStatusAction,
   setReleaseAction,
+  saveTranscriptAction,
   deleteNodeAction,
   reorderAction,
 };
