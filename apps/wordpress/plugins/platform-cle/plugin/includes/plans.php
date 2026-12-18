@@ -221,8 +221,7 @@ function pcle_delete_plan( $id ) {
 
 	// The meta would point at nothing; clearing it keeps "who holds what" honest.
 	foreach ( get_users( array( 'meta_key' => PCLE_USER_PLAN_META, 'meta_value' => $id, 'fields' => 'ID' ) ) as $user_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
-		delete_user_meta( (int) $user_id, PCLE_USER_PLAN_META );
-		delete_user_meta( (int) $user_id, PCLE_USER_PLAN_UNTIL_META );
+		pcle_set_user_plan( (int) $user_id, '' );
 	}
 
 	return true;
@@ -383,8 +382,13 @@ function pcle_set_user_plan( $user_id, $plan_id, $until = '' ) {
 	$user_id = (int) $user_id;
 
 	if ( '' === (string) $plan_id ) {
+		$was = array(
+			(string) get_user_meta( $user_id, PCLE_USER_PLAN_META, true ),
+			(string) get_user_meta( $user_id, PCLE_USER_PLAN_UNTIL_META, true ),
+		);
 		delete_user_meta( $user_id, PCLE_USER_PLAN_META );
 		delete_user_meta( $user_id, PCLE_USER_PLAN_UNTIL_META );
+		do_action( 'pcle_user_plan_set', $user_id, '', '', $was[0], $was[1] );
 		return true;
 	}
 
@@ -393,6 +397,10 @@ function pcle_set_user_plan( $user_id, $plan_id, $until = '' ) {
 	}
 
 	$until = trim( (string) $until );
+	$was   = array(
+		(string) get_user_meta( $user_id, PCLE_USER_PLAN_META, true ),
+		(string) get_user_meta( $user_id, PCLE_USER_PLAN_UNTIL_META, true ),
+	);
 
 	if ( '' !== $until ) {
 		$date = date_create_immutable_from_format( '!Y-m-d', $until, wp_timezone() );
@@ -409,6 +417,17 @@ function pcle_set_user_plan( $user_id, $plan_id, $until = '' ) {
 	} else {
 		delete_user_meta( $user_id, PCLE_USER_PLAN_UNTIL_META );
 	}
+
+	/**
+	 * Fires after someone's plan was set.
+	 *
+	 * @param int    $user_id   User ID.
+	 * @param string $plan_id   Plan id now held.
+	 * @param string $until     End date now, or ''.
+	 * @param string $old_plan  Plan held before, or ''.
+	 * @param string $old_until End date before, or ''.
+	 */
+	do_action( 'pcle_user_plan_set', $user_id, (string) $plan_id, $until, $was[0], $was[1] );
 
 	return true;
 }

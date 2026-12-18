@@ -396,6 +396,8 @@ export type {
   Cohort,
   Billing,
   BillingSettings,
+  SubscriberMonth,
+  SubscriberReport,
   HeldPlan,
   Plan,
   ProgramAccess,
@@ -479,6 +481,27 @@ type Plan = {
   purchasable?: boolean;
   /** Administrators only: PayPal's id for the billing plan this is sold as. */
   paypal_plan_id?: string;
+};
+
+/** One month of the subscriber report: who held a plan at the month's end. */
+type SubscriberMonth = {
+  /** 'YYYY-MM'. */
+  month: string;
+  /** The month still running: counted as of now. */
+  partial: boolean;
+  active: number;
+  paid: number;
+  manual: number;
+  started: number;
+  ended: number;
+  by_plan: Record<string, number>;
+};
+
+type SubscriberReport = {
+  months: SubscriberMonth[];
+  plans: { id: string; name: string }[];
+  /** The day the history begins; earlier months are not known. */
+  since: string;
 };
 
 /** A person's subscription, as their billing page shows it. */

@@ -4602,6 +4602,121 @@ delete_option( PCLE_BILLING_GRACE_OPTION );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# Plan events and the subscriber report' );
+/* ------------------------------------------------------------------ */
+/*
+ * Every change to who holds a plan is recorded as a snapshot, and a month's
+ * count is read back from those snapshots. The database may hold other
+ * people's history, so the report is checked by what a known history ADDS to
+ * it, month by month.
+ */
+
+global $wpdb;
+$ev_table = pcle_plan_events_table();
+$ev_plan  = pcle_save_plan( array( 'name' => 'TEST Event Plan', 'rank' => 94 ) );
+$ev_user  = pcle_make_student();
+$created_users[] = $ev_user;
+$last_event = function ( $uid ) use ( $wpdb, $ev_table ) {
+	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$ev_table} WHERE user_id = %d ORDER BY id DESC LIMIT 1", $uid ), ARRAY_A );
+};
+$event_count = function ( $uid ) use ( $wpdb, $ev_table ) {
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$ev_table} WHERE user_id = %d", $uid ) );
+};
+
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-01-31' );
+$e = $last_event( $ev_user );
+pcle_eq( array( $e['event'], $e['plan_id'], $e['until_date'], $e['source'] ), array( 'granted', $ev_plan['id'], '2099-01-31', 'manual' ), 'granting a plan is recorded, as by hand' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-01-31' );
+pcle_eq( $event_count( $ev_user ), 1, 'setting the same thing again records nothing' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-06-30' );
+pcle_eq( $last_event( $ev_user )['event'], 'extended', 'a later end date is an extension' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-03-31' );
+pcle_eq( $last_event( $ev_user )['event'], 'shortened', 'an earlier one is shortened' );
+pcle_set_user_plan( $ev_user, '' );
+$e = $last_event( $ev_user );
+pcle_eq( array( $e['event'], $e['plan_id'] ), array( 'removed', '' ), 'taking it away is recorded' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-01-31' );
+$deleted_plan = pcle_save_plan( array( 'name' => 'TEST Event Plan Gone', 'rank' => 95 ) );
+$gone_user    = pcle_make_student();
+$created_users[] = $gone_user;
+pcle_set_user_plan( $gone_user, $deleted_plan['id'], '' );
+pcle_delete_plan( $deleted_plan['id'] );
+pcle_eq( $last_event( $gone_user )['event'], 'removed', 'deleting a plan records its holders losing it' );
+
+// Billing: changes made while applying PayPal are PayPal's.
+pcle_plan_event_source( 'paypal' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-02-28' );
+pcle_eq( $last_event( $ev_user )['source'], 'paypal', 'a change made during a PayPal apply is attributed to PayPal' );
+pcle_plan_event_source( 'manual' );
+pcle_set_user_plan( $ev_user, $ev_plan['id'], '2099-01-31' );
+pcle_eq( $last_event( $ev_user )['source'], 'manual', 'and the source goes back' );
+do_action( 'pcle_billing_changed', $ev_user, 'CANCELLED', $ev_plan['id'], '2099-01-31' );
+pcle_eq( $last_event( $ev_user )['event'], 'billing_cancelled', 'a subscription status change is recorded' );
+$n = $event_count( $ev_user );
+do_action( 'pcle_billing_changed', $ev_user, 'CANCELLED', $ev_plan['id'], '2099-01-31' );
+pcle_eq( $event_count( $ev_user ), $n, 'the same status again is not' );
+pcle_eq( pcle_plan_event_source(), 'manual', 'recording it does not leave the source changed' );
+
+// The report, from a history we write ourselves.
+$tz         = wp_timezone();
+$month_of   = fn( $back ) => ( new DateTimeImmutable( 'now', $tz ) )->modify( 'first day of this month' )->modify( "-{$back} months" );
+$stamp      = fn( $back, $day ) => $month_of( $back )->modify( '+' . ( $day - 1 ) . ' days' )->setTimezone( new DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
+$by_month   = function ( $report ) {
+	return array_column( $report['months'], null, 'month' );
+};
+$before = $by_month( pcle_subscriber_report( 12 ) );
+
+$r1 = pcle_make_student();
+$r2 = pcle_make_student();
+$created_users[] = $r1;
+$created_users[] = $r2;
+$put = function ( $uid, $event, $until, $back, $day, $source ) use ( $wpdb, $ev_table, $ev_plan, $stamp ) {
+	$wpdb->insert( $ev_table, array( 'user_id' => $uid, 'event' => $event, 'plan_id' => $ev_plan['id'], 'source' => $source, 'until_date' => $until, 'occurred_at' => $stamp( $back, $day ) ) );
+};
+$end_m2 = $month_of( 2 )->modify( 'last day of this month' )->format( 'Y-m-d' );
+// r1 holds from three months ago, no end. r2 pays from two months ago, and its date is the last day of that month.
+$put( $r1, 'granted', null, 3, 15, 'manual' );
+$put( $r2, 'granted', $end_m2, 2, 10, 'paypal' );
+
+$after = $by_month( pcle_subscriber_report( 12 ) );
+$delta = function ( $month, $field ) use ( $before, $after ) {
+	return ( $after[ $month ][ $field ] ?? 0 ) - ( $before[ $month ][ $field ] ?? 0 );
+};
+$m3 = $month_of( 3 )->format( 'Y-m' );
+$m2 = $month_of( 2 )->format( 'Y-m' );
+$m1 = $month_of( 1 )->format( 'Y-m' );
+$m0 = $month_of( 0 )->format( 'Y-m' );
+
+pcle_eq( array( $delta( $m3, 'active' ), $delta( $m3, 'started' ), $delta( $m3, 'paid' ) ), array( 1, 1, 0 ), 'three months ago: one more active, one started, none paying' );
+pcle_eq( array( $delta( $m2, 'active' ), $delta( $m2, 'started' ), $delta( $m2, 'paid' ), $delta( $m2, 'manual' ) ), array( 2, 1, 1, 1 ), 'two months ago: a second, paying through PayPal' );
+pcle_eq( array( $delta( $m1, 'active' ), $delta( $m1, 'ended' ) ), array( 1, 1 ), 'last month: the one whose date passed has gone, and is counted as ended' );
+pcle_eq( $delta( $m0, 'active' ), 1, 'this month so far: still just the one with no end date' );
+pcle_ok( $after[ $m0 ]['partial'] && ! $after[ $m1 ]['partial'], 'only the month in progress is marked partial' );
+pcle_eq( ( $after[ $m2 ]['by_plan'][ $ev_plan['id'] ] ?? 0 ), 2, 'the plan breakdown counts both' );
+pcle_eq( $after[ $m2 ]['active'], $after[ $m2 ]['paid'] + $after[ $m2 ]['manual'], 'paid and by-hand add up to active' );
+
+// Access.
+pcle_eq( pcle_authoring_call( $student, 'GET', '/platform-cle/v1/reports/subscribers' )->get_status(), 403, 'a participant cannot read the report' );
+$rest_report = pcle_authoring_call( $admin, 'GET', '/platform-cle/v1/reports/subscribers' );
+pcle_eq( $rest_report->get_status(), 200, 'an administrator can' );
+pcle_ok( '' !== $rest_report->get_data()['since'], 'and it says when the history begins' );
+$csv = pcle_authoring_call( $admin, 'GET', '/platform-cle/v1/reports/subscribers/csv' )->get_data();
+pcle_eq( array_slice( $csv['rows'][0], 0, 6 ), array( 'Month', 'Active subscribers', 'Paying via PayPal', 'Granted by hand', 'Started', 'Ended' ), 'the CSV has its header' );
+pcle_ok( in_array( 'TEST Event Plan', $csv['rows'][0], true ), 'and a column per plan' );
+pcle_eq( pcle_authoring_call( $student, 'GET', '/platform-cle/v1/reports/subscribers/csv' )->get_status(), 403, 'the CSV is as private' );
+
+// A deleted person leaves the history too.
+wp_delete_user( $r2 );
+pcle_eq( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$ev_table} WHERE user_id = %d", $r2 ) ), 0, 'a deleted account takes its history with it' );
+$created_users = array_values( array_diff( $created_users, array( $r2 ) ) );
+
+// Baseline: only when nothing is recorded yet.
+pcle_eq( pcle_seed_plan_events(), 0, 'the baseline does not run twice' );
+
+pcle_delete_plan( $ev_plan['id'] );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();

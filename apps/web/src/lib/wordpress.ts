@@ -7,6 +7,7 @@ import type {
   AuthoringProgram,
   Billing,
   BillingSettings,
+  SubscriberReport,
   Plan,
   Catalogue,
   CatalogueDetail,
@@ -323,6 +324,15 @@ async function verifySignup(key: string): Promise<{ login: string; key: string }
 }
 
 /** The signed-in person's subscription. */
+/** Active subscribers by month, for administrators. */
+async function getSubscriberReport(): Promise<SubscriberReport> {
+  return wordpressFetch("/platform-cle/v1/reports/subscribers", { auth: true }) as Promise<SubscriberReport>;
+}
+
+async function getSubscriberReportCsv(): Promise<ReportCsv> {
+  return wordpressFetch("/platform-cle/v1/reports/subscribers/csv", { auth: true }) as Promise<ReportCsv>;
+}
+
 async function getBilling(): Promise<Billing> {
   return wordpressFetch("/platform-cle/v1/billing", { auth: true }) as Promise<Billing>;
 }
@@ -911,6 +921,8 @@ export {
   logout,
   requestPasswordReset,
   resetPassword,
+  getSubscriberReport,
+  getSubscriberReportCsv,
   getBilling,
   startSubscription,
   confirmSubscription,

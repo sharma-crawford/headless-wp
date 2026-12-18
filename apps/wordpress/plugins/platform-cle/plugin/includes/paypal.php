@@ -294,6 +294,9 @@ function pcle_billing_apply_subscription( $user_id, $sub ) {
 
 	$until = (string) get_user_meta( $user_id, PCLE_USER_PLAN_UNTIL_META, true );
 
+	// Changes made while applying PayPal's state are PayPal's in the history.
+	$source_before = pcle_plan_event_source( 'paypal' );
+
 	switch ( $status ) {
 		case 'ACTIVE':
 			$paid_through = pcle_billing_day( $sub['billing_info']['next_billing_time'] ?? '' );
@@ -336,6 +339,7 @@ function pcle_billing_apply_subscription( $user_id, $sub ) {
 	 * @param string $until   The plan's end date now, or ''.
 	 */
 	do_action( 'pcle_billing_changed', $user_id, $status, $plan['id'], $until );
+	pcle_plan_event_source( $source_before );
 
 	return array(
 		'status'  => $status,
