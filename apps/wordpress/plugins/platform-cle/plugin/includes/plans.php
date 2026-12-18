@@ -114,7 +114,15 @@ function pcle_sanitize_plan( $input, $own_id = null ) {
 		$features = preg_split( '/\r\n|\r|\n/', $features );
 	}
 
+	// PayPal's own id for the billing plan this one is sold as; blank means not sold online.
+	$paypal = strtoupper( trim( (string) ( $input['paypal_plan_id'] ?? '' ) ) );
+
+	if ( '' !== $paypal && ! preg_match( '/^P-[A-Z0-9]{8,40}$/', $paypal ) ) {
+		return new WP_Error( 'pcle_plan_invalid', __( 'A PayPal plan id looks like P-1AB23456CD789012E. Copy it from PayPal, or leave it empty.', 'platform-cle' ), array( 'status' => 400 ) );
+	}
+
 	return array(
+		'paypal_plan_id' => $paypal,
 		'name'        => mb_substr( $name, 0, 60 ),
 		'rank'        => $rank,
 		'price'       => mb_substr( trim( sanitize_text_field( (string) ( $input['price'] ?? '' ) ) ), 0, 60 ),
@@ -182,6 +190,27 @@ function pcle_save_plan( $input, $id = null ) {
 function pcle_delete_plan( $id ) {
 	if ( ! pcle_get_plan( $id ) ) {
 		return new WP_Error( 'pcle_plan_not_found', __( 'No such plan.', 'platform-cle' ), array( 'status' => 404 ) );
+	}
+
+	// Deleting a plan people are still paying for would keep charging them for nothing.
+	$paying = get_users(
+		array(
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'AND',
+				array( 'key' => PCLE_USER_PLAN_META, 'value' => $id ),
+				array( 'key' => '_pcle_pp_status', 'value' => array( 'ACTIVE', 'SUSPENDED' ), 'compare' => 'IN' ),
+			),
+			'fields'     => 'ID',
+		)
+	);
+
+	if ( $paying ) {
+		return new WP_Error(
+			'pcle_plan_has_subscribers',
+			/* translators: %d: number of people. */
+			sprintf( _n( '%d person is paying for this plan. They must cancel in PayPal first.', '%d people are paying for this plan. They must cancel in PayPal first.', count( $paying ), 'platform-cle' ), count( $paying ) ),
+			array( 'status' => 409 )
+		);
 	}
 
 	update_option(
@@ -616,9 +645,13 @@ function pcle_shape_plan( $plan ) {
 		'programs'    => count( $programs ),
 	);
 
+	// Whether it can be bought here. The PayPal id itself is not for the public.
+	$shaped['purchasable'] = '' !== (string) ( $plan['paypal_plan_id'] ?? '' ) && pcle_paypal_configured();
+
 	// Who holds it is an administrator's business, not the Pricing page's.
 	if ( current_user_can( 'manage_options' ) ) {
-		$shaped['holders'] = pcle_plan_holder_count( $plan['id'] );
+		$shaped['paypal_plan_id'] = (string) ( $plan['paypal_plan_id'] ?? '' );
+		$shaped['holders']        = pcle_plan_holder_count( $plan['id'] );
 	}
 
 	return $shaped;

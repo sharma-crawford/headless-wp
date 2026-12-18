@@ -5,6 +5,8 @@ import { DEFAULT_SETTINGS, changesFromDefaults, mergeSettings } from "@/lib/colo
 import type { ColourSettings, Swatch } from "@/lib/colours";
 import type {
   AuthoringProgram,
+  Billing,
+  BillingSettings,
   Plan,
   Catalogue,
   CatalogueDetail,
@@ -320,6 +322,50 @@ async function verifySignup(key: string): Promise<{ login: string; key: string }
   }) as Promise<{ login: string; key: string }>;
 }
 
+/** The signed-in person's subscription. */
+async function getBilling(): Promise<Billing> {
+  return wordpressFetch("/platform-cle/v1/billing", { auth: true }) as Promise<Billing>;
+}
+
+/** Starts a subscription; returns the PayPal address to approve it at. */
+async function startSubscription(plan: string): Promise<string> {
+  const result = (await wordpressFetch("/platform-cle/v1/billing/subscribe", {
+    auth: true,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plan }),
+  })) as { approve_url: string };
+
+  return result.approve_url;
+}
+
+/** Back from PayPal: reads the subscription and applies it. */
+async function confirmSubscription(subscriptionId: string): Promise<{ active: boolean; billing: Billing }> {
+  return wordpressFetch("/platform-cle/v1/billing/confirm", {
+    auth: true,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription_id: subscriptionId }),
+  }) as Promise<{ active: boolean; billing: Billing }>;
+}
+
+async function cancelSubscription(): Promise<Billing> {
+  return wordpressFetch("/platform-cle/v1/billing/cancel", { auth: true, method: "POST" }) as Promise<Billing>;
+}
+
+async function getBillingSettings(): Promise<BillingSettings> {
+  return wordpressFetch("/platform-cle/v1/billing/settings", { auth: true }) as Promise<BillingSettings>;
+}
+
+async function setBillingGrace(graceDays: number): Promise<BillingSettings> {
+  return wordpressFetch("/platform-cle/v1/billing/settings", {
+    auth: true,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ grace_days: graceDays }),
+  }) as Promise<BillingSettings>;
+}
+
 async function getMyTraining(): Promise<{ programs: TrainingProgram[] }> {
   return wordpressFetch("/platform-cle/v1/my-training", {
     auth: true,
@@ -369,6 +415,7 @@ async function getPlans(): Promise<{ plans: Plan[] }> {
 }
 
 type PlanInput = {
+  paypal_plan_id?: string;
   name: string;
   rank: number;
   price: string;
@@ -864,6 +911,12 @@ export {
   logout,
   requestPasswordReset,
   resetPassword,
+  getBilling,
+  startSubscription,
+  confirmSubscription,
+  cancelSubscription,
+  getBillingSettings,
+  setBillingGrace,
   getSignupOpen,
   setSignupOpen,
   requestSignup,

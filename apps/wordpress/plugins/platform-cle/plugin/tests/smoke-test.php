@@ -4380,6 +4380,228 @@ pcle_unenroll_user( $tr_prog, $student );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# PayPal subscriptions' );
+/* ------------------------------------------------------------------ */
+/*
+ * PayPal is faked at the HTTP layer: a table of subscriptions the test edits
+ * to say what PayPal would report. What is checked is what this platform does
+ * with it: the access end date (next charge + grace), cancel without grace,
+ * idempotence, and that nothing is granted on a forged or unverified call.
+ */
+
+$pp = array(
+	'subs'     => array(),   // id => subscription as PayPal reports it.
+	'calls'    => array(),
+	'verified' => 'SUCCESS',
+	'created'  => 0,
+);
+$pp_http = function ( $pre, $args, $url ) use ( &$pp ) {
+	if ( false === strpos( $url, 'api-m.sandbox.paypal.com' ) ) {
+		return $pre;
+	}
+	$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$pp['calls'][] = $args['method'] . ' ' . $path;
+	$json = function ( $data, $code = 200 ) {
+		return array( 'headers' => array(), 'body' => wp_json_encode( $data ), 'response' => array( 'code' => $code, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	};
+	if ( '/v1/oauth2/token' === $path ) {
+		return $json( array( 'access_token' => 'tok', 'expires_in' => 3600 ) );
+	}
+	if ( '/v1/notifications/verify-webhook-signature' === $path ) {
+		$pp['verify_body'] = $args['body'];
+		return $json( array( 'verification_status' => $pp['verified'] ) );
+	}
+	if ( 'POST' === $args['method'] && '/v1/billing/subscriptions' === $path ) {
+		$body = json_decode( $args['body'], true );
+		$id   = 'I-SMOKE' . ( ++$pp['created'] );
+		$pp['subs'][ $id ] = array( 'id' => $id, 'status' => 'APPROVAL_PENDING', 'plan_id' => $body['plan_id'], 'custom_id' => $body['custom_id'] );
+		$pp['last_create'] = $body;
+		return $json( array( 'id' => $id, 'status' => 'APPROVAL_PENDING', 'links' => array( array( 'rel' => 'approve', 'href' => $pp['approve'] ?? "https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-{$id}" ) ) ), 201 );
+	}
+	if ( preg_match( '#^/v1/billing/subscriptions/([^/]+)/cancel$#', $path, $m ) ) {
+		$pp['subs'][ $m[1] ]['status'] = 'CANCELLED';
+		return array( 'headers' => array(), 'body' => '', 'response' => array( 'code' => 204, 'message' => '' ), 'cookies' => array(), 'filename' => null );
+	}
+	if ( preg_match( '#^/v1/billing/subscriptions/([^/]+)$#', $path, $m ) ) {
+		return isset( $pp['subs'][ $m[1] ] ) ? $json( $pp['subs'][ $m[1] ] ) : $json( array( 'name' => 'RESOURCE_NOT_FOUND' ), 404 );
+	}
+	return $json( array(), 404 );
+};
+add_filter( 'pre_http_request', $pp_http, 10, 3 );
+
+// Not configured: nothing can be bought, and nothing reaches PayPal.
+pcle_ok( ! pcle_paypal_configured(), 'without credentials payments are not configured' );
+pcle_eq( pcle_get_plan( 'x' ), null, 'sanity: no such plan' );
+
+if ( ! defined( 'PCLE_PAYPAL_CLIENT_ID' ) ) {
+	define( 'PCLE_PAYPAL_CLIENT_ID', 'smoke-client' );
+	define( 'PCLE_PAYPAL_SECRET', 'smoke-secret' );
+	define( 'PCLE_PAYPAL_WEBHOOK_ID', 'WH-SMOKE' );
+}
+pcle_ok( pcle_paypal_configured() && pcle_paypal_webhook_ready(), 'with credentials they are' );
+pcle_eq( pcle_paypal_mode(), 'sandbox', 'and the mode is sandbox unless set to live' );
+
+$pp_plan_a = pcle_save_plan( array( 'name' => 'TEST Pay Plan', 'rank' => 91, 'price' => '$10 a month', 'paypal_plan_id' => 'p-smoketest123456' ) );
+pcle_ok( ! is_wp_error( $pp_plan_a ), 'a plan can carry a PayPal plan id' );
+pcle_eq( $pp_plan_a['paypal_plan_id'], 'P-SMOKETEST123456', 'normalised to upper case' );
+pcle_ok( is_wp_error( pcle_save_plan( array( 'name' => 'TEST Bad', 'rank' => 92, 'paypal_plan_id' => 'nope' ) ) ), 'a malformed one is refused' );
+$pp_plan_free = pcle_save_plan( array( 'name' => 'TEST Free Plan', 'rank' => 93 ) );
+$pp_shape = pcle_shape_plan( $pp_plan_a );
+pcle_ok( $pp_shape['purchasable'], 'it is shown as purchasable' );
+wp_set_current_user( 0 );
+pcle_ok( ! isset( pcle_shape_plan( $pp_plan_a )['paypal_plan_id'] ), 'without leaking PayPal\'s id to the public' );
+pcle_ok( ! pcle_shape_plan( $pp_plan_free )['purchasable'], 'a plan with none is not' );
+
+// Grace is a setting with a default.
+delete_option( PCLE_BILLING_GRACE_OPTION );
+pcle_eq( pcle_billing_grace_days(), 14, 'grace defaults to 14 days' );
+pcle_eq( pcle_authoring_call( $student, 'POST', '/platform-cle/v1/billing/settings', array( 'grace_days' => 3 ) )->get_status(), 403, 'a participant cannot change it' );
+pcle_eq( pcle_authoring_call( $admin, 'POST', '/platform-cle/v1/billing/settings', array( 'grace_days' => 500 ) )->get_status(), 400, 'nor can it be absurd' );
+pcle_eq( pcle_authoring_call( $admin, 'POST', '/platform-cle/v1/billing/settings', array( 'grace_days' => 7 ) )->get_data()['grace_days'], 7, 'an administrator sets it' );
+$pp_settings = wp_json_encode( pcle_authoring_call( $admin, 'GET', '/platform-cle/v1/billing/settings' )->get_data() );
+pcle_ok( false === strpos( $pp_settings, 'smoke-secret' ) && false === strpos( $pp_settings, 'smoke-client' ), 'settings never show a credential' );
+update_option( PCLE_BILLING_GRACE_OPTION, 14, false );
+
+// Subscribing.
+$payer = pcle_make_student();
+$created_users[] = $payer;
+pcle_eq( pcle_authoring_call( 0, 'POST', '/platform-cle/v1/billing/subscribe', array( 'plan' => $pp_plan_a['id'] ) )->get_status(), 401, 'signing in is required to subscribe' );
+pcle_eq( pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/subscribe', array( 'plan' => $pp_plan_free['id'] ) )->get_status(), 404, 'a plan with no PayPal id cannot be bought' );
+$sub_res = pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/subscribe', array( 'plan' => $pp_plan_a['id'] ) );
+pcle_eq( $sub_res->get_status(), 200, 'subscribing returns where to approve' );
+pcle_ok( 0 === strpos( $sub_res->get_data()['approve_url'], 'https://www.sandbox.paypal.com/' ), 'at PayPal' );
+pcle_eq( $pp['last_create']['custom_id'], (string) $payer, 'the subscription names the person' );
+pcle_eq( $pp['last_create']['plan_id'], 'P-SMOKETEST123456', 'and the plan' );
+pcle_ok( null === pcle_get_user_plan( $payer ), 'nothing is granted before approval' );
+
+$pp['approve'] = 'https://evil.example/paypal.com';
+pcle_eq( pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/subscribe', array( 'plan' => $pp_plan_a['id'] ) )->get_status(), 502, 'an approval address that is not PayPal is never followed' );
+unset( $pp['approve'] );
+
+// Back from PayPal.
+$pp_id = 'I-SMOKE1';
+$pp['subs'][ $pp_id ]['status'] = 'ACTIVE';
+$next = gmdate( 'Y-m-d\TH:i:s\Z', time() + 30 * DAY_IN_SECONDS );
+$pp['subs'][ $pp_id ]['billing_info'] = array( 'next_billing_time' => $next, 'failed_payments_count' => 0 );
+pcle_eq( pcle_authoring_call( $other_student ?? $student, 'POST', '/platform-cle/v1/billing/confirm', array( 'subscription_id' => $pp_id ) )->get_status(), 403, 'someone else cannot claim the subscription' );
+$conf = pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/confirm', array( 'subscription_id' => $pp_id ) );
+pcle_eq( $conf->get_status(), 200, 'confirming reads it from PayPal' );
+pcle_ok( $conf->get_data()['active'], 'and it is active' );
+$held = pcle_get_user_plan( $payer );
+pcle_eq( $held['id'], $pp_plan_a['id'], 'the person now holds the plan' );
+pcle_eq( $held['until'], pcle_billing_add_days( pcle_billing_day( $next ), 14 ), 'until the next charge date plus 14 days of grace' );
+pcle_eq( pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/subscribe', array( 'plan' => $pp_plan_a['id'] ) )->get_status(), 409, 'a second subscription is refused while one is active' );
+
+// Applying again changes nothing.
+$until_before = $held['until'];
+pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/confirm', array( 'subscription_id' => $pp_id ) );
+pcle_eq( pcle_get_user_plan( $payer )['until'], $until_before, 'confirming twice changes nothing' );
+
+// The grace period is the administrator's to change, and applies from the next payment.
+update_option( PCLE_BILLING_GRACE_OPTION, 3, false );
+pcle_billing_sync( $pp_id, $payer );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_add_days( pcle_billing_day( $next ), 3 ), 'a changed grace period is used from the next sync' );
+update_option( PCLE_BILLING_GRACE_OPTION, 14, false );
+pcle_billing_sync( $pp_id, $payer );
+
+// A renewal pushes the date on.
+$next2 = gmdate( 'Y-m-d\TH:i:s\Z', time() + 60 * DAY_IN_SECONDS );
+$pp['subs'][ $pp_id ]['billing_info']['next_billing_time'] = $next2;
+pcle_billing_sync( $pp_id, $payer );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_add_days( pcle_billing_day( $next2 ), 14 ), 'a renewal moves the end date on' );
+
+// A failed payment changes nothing about access.
+$pp['subs'][ $pp_id ]['billing_info']['failed_payments_count'] = 1;
+pcle_billing_sync( $pp_id, $payer );
+$st = pcle_billing_status( $payer );
+pcle_ok( $st['payment_failed'], 'a failed payment is noted' );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_add_days( pcle_billing_day( $next2 ), 14 ), 'without taking access away' );
+$pp['subs'][ $pp_id ]['status'] = 'SUSPENDED';
+pcle_billing_sync( $pp_id, $payer );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_add_days( pcle_billing_day( $next2 ), 14 ), 'and suspending does not either: the grace period runs out by itself' );
+pcle_ok( $st['grace_days'] === 14, 'the status says how long the grace is' );
+
+// Lapse: the date passes, the plan stops opening things.
+update_user_meta( $payer, PCLE_USER_PLAN_UNTIL_META, wp_date( 'Y-m-d', time() - DAY_IN_SECONDS ) );
+pcle_ok( null === pcle_get_user_plan( $payer ), 'when the date has passed the plan no longer holds' );
+$pp['subs'][ $pp_id ]['status'] = 'ACTIVE';
+$pp['subs'][ $pp_id ]['billing_info']['failed_payments_count'] = 0;
+pcle_billing_sync( $pp_id, $payer );
+pcle_ok( null !== pcle_get_user_plan( $payer ), 'and paying again restores it' );
+
+// In grace: past the due date, inside the window.
+update_user_meta( $payer, PCLE_USER_PP_PAID_THROUGH_META, wp_date( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+update_user_meta( $payer, PCLE_USER_PLAN_UNTIL_META, wp_date( 'Y-m-d', time() + 11 * DAY_IN_SECONDS ) );
+pcle_ok( pcle_billing_status( $payer )['in_grace'], 'three days past due is in grace' );
+pcle_billing_sync( $pp_id, $payer );
+
+// Cancelling: no grace, to the end of what was paid.
+$can = pcle_authoring_call( $payer, 'POST', '/platform-cle/v1/billing/cancel' );
+pcle_eq( $can->get_status(), 200, 'a subscriber can cancel' );
+pcle_ok( in_array( 'POST /v1/billing/subscriptions/I-SMOKE1/cancel', $pp['calls'], true ), 'at PayPal' );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_day( $next2 ), 'access then runs to the paid date, with no grace' );
+pcle_ok( ! $can->get_data()['can_cancel'], 'and there is nothing more to cancel' );
+pcle_eq( pcle_authoring_call( $student, 'POST', '/platform-cle/v1/billing/cancel' )->get_status(), 404, 'someone with no subscription has nothing to cancel' );
+
+// A plan with paying subscribers cannot be deleted.
+$pp['subs'][ $pp_id ]['status'] = 'ACTIVE';
+pcle_billing_sync( $pp_id, $payer );
+$del = pcle_delete_plan( $pp_plan_a['id'] );
+pcle_ok( is_wp_error( $del ) && 'pcle_plan_has_subscribers' === $del->get_error_code(), 'a plan people are paying for cannot be deleted' );
+$pp['subs'][ $pp_id ]['status'] = 'CANCELLED';
+pcle_billing_sync( $pp_id, $payer );
+
+// Webhooks.
+$hook = function ( $type, $resource, $verified = 'SUCCESS', $event_id = null, $with_headers = true ) use ( &$pp ) {
+	$pp['verified'] = $verified;
+	$raw = wp_json_encode( array( 'id' => $event_id ?? 'WH-EVT-' . wp_generate_password( 8, false ), 'event_type' => $type, 'resource' => $resource ) );
+	$req = new WP_REST_Request( 'POST', '/platform-cle/v1/billing/webhook' );
+	$req->set_body( $raw );
+	if ( $with_headers ) {
+		foreach ( array( 'auth-algo' => 'SHA256withRSA', 'cert-url' => 'https://api.paypal.com/cert', 'transmission-id' => 'tid', 'transmission-sig' => 'sig', 'transmission-time' => '2026-01-01T00:00:00Z' ) as $k => $v ) {
+			$req->set_header( 'paypal-' . $k, $v );
+		}
+	}
+	wp_set_current_user( 0 );
+	return rest_do_request( $req );
+};
+$pp['subs'][ $pp_id ]['status'] = 'ACTIVE';
+update_user_meta( $payer, PCLE_USER_PLAN_UNTIL_META, wp_date( 'Y-m-d', time() + 1 * DAY_IN_SECONDS ) );
+$pp['subs'][ $pp_id ]['billing_info']['next_billing_time'] = $next2;
+
+pcle_eq( $hook( 'PAYMENT.SALE.COMPLETED', array( 'billing_agreement_id' => $pp_id ), 'FAILURE' )->get_status(), 400, 'a webhook PayPal does not vouch for is refused' );
+pcle_eq( $hook( 'PAYMENT.SALE.COMPLETED', array( 'billing_agreement_id' => $pp_id ), 'SUCCESS', null, false )->get_status(), 400, 'so is one with no signature headers' );
+pcle_eq( pcle_get_user_plan( $payer )['until'], wp_date( 'Y-m-d', time() + DAY_IN_SECONDS ), 'and neither changed anything' );
+
+// Random, because a seen event is remembered for a week and a rerun must not look like a replay.
+$evt = 'WH-EVT-' . wp_generate_password( 10, false );
+$ok  = $hook( 'PAYMENT.SALE.COMPLETED', array( 'billing_agreement_id' => $pp_id ), 'SUCCESS', $evt );
+pcle_eq( $ok->get_status(), 200, 'a verified payment event is accepted' );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_add_days( pcle_billing_day( $next2 ), 14 ), 'and extends access' );
+pcle_ok( false !== strpos( $pp['verify_body'], '"webhook_event":{"id":"' . $evt . '"' ), 'the body PayPal is asked to verify is the one that arrived, untouched' );
+pcle_ok( false !== strpos( $pp['verify_body'], '"webhook_id":"WH-SMOKE"' ), 'with our webhook id' );
+pcle_eq( $hook( 'PAYMENT.SALE.COMPLETED', array( 'billing_agreement_id' => $pp_id ), 'SUCCESS', $evt )->get_data(), array( 'duplicate' => true ), 'a replayed event is recognised' );
+pcle_eq( $hook( 'CHECKOUT.ORDER.APPROVED', array( 'id' => 'X' ) )->get_data(), array( 'ignored' => true ), 'an event we do not use is acknowledged and ignored' );
+
+// A subscription for somebody it was not started by is not applied.
+$stranger = pcle_make_student();
+$created_users[] = $stranger;
+$pp['subs']['I-FORGED'] = array( 'id' => 'I-FORGED', 'status' => 'ACTIVE', 'plan_id' => 'P-SMOKETEST123456', 'custom_id' => (string) $stranger, 'billing_info' => array( 'next_billing_time' => $next2 ) );
+$hook( 'BILLING.SUBSCRIPTION.ACTIVATED', array( 'id' => 'I-FORGED' ) );
+pcle_ok( null === pcle_get_user_plan( $stranger ), 'a subscription the person never started grants them nothing' );
+
+// Cancelled by webhook (cancelled at PayPal, not here).
+$pp['subs'][ $pp_id ]['status'] = 'CANCELLED';
+$hook( 'BILLING.SUBSCRIPTION.CANCELLED', array( 'id' => $pp_id ) );
+pcle_eq( pcle_get_user_plan( $payer )['until'], pcle_billing_day( $next2 ), 'a cancellation at PayPal ends access at the paid date' );
+
+remove_filter( 'pre_http_request', $pp_http, 10 );
+pcle_delete_plan( $pp_plan_a['id'] );
+pcle_delete_plan( $pp_plan_free['id'] );
+delete_option( PCLE_BILLING_GRACE_OPTION );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();

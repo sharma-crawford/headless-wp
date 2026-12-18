@@ -7,6 +7,7 @@ import {
   deletePlan,
   savePlan,
   setPersonPlan,
+  setBillingGrace,
   setSignupOpen,
   updateNode,
 } from "@/lib/wordpress";
@@ -52,6 +53,7 @@ async function savePlanAction(
         name: String(formData.get("name") ?? ""),
         rank: Number(formData.get("rank") ?? 0),
         price: String(formData.get("price") ?? ""),
+        paypal_plan_id: String(formData.get("paypal_plan_id") ?? "").trim(),
         description: String(formData.get("description") ?? ""),
         features: String(formData.get("features") ?? "")
           .split(/\r?\n/)
@@ -144,6 +146,27 @@ export async function setSignupOpenAction(
 ): Promise<PlanActionState> {
   try {
     await setSignupOpen(formData.get("open") === "1");
+  } catch (error) {
+    return { error: describe(error) };
+  }
+
+  refresh();
+  return { saved: true };
+}
+
+/** An administrator sets how many days of access follow a missed payment. */
+export async function setGraceAction(
+  _prev: PlanActionState,
+  formData: FormData
+): Promise<PlanActionState> {
+  const days = Number(formData.get("grace_days"));
+
+  if (!Number.isInteger(days)) {
+    return { error: "Enter a whole number of days." };
+  }
+
+  try {
+    await setBillingGrace(days);
   } catch (error) {
     return { error: describe(error) };
   }
