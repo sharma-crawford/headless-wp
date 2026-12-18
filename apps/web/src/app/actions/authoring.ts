@@ -154,6 +154,38 @@ async function setStatusAction(
 }
 
 /**
+ * Holds a unit or module until a date, or opens it now.
+ *
+ * The date is the browser's datetime-local value, the site's own clock with no
+ * zone: "2027-04-12T09:00". The server decides whether it is in the future.
+ */
+async function setReleaseAction(
+  _prev: BuilderActionState,
+  formData: FormData
+): Promise<BuilderActionState> {
+  const id = readId(formData.get("id"));
+  const open = formData.get("intent") === "open";
+  const releaseAt = String(formData.get("release_at") ?? "").trim();
+
+  if (!id) {
+    return { error: "That item could not be identified." };
+  }
+
+  if (!open && !releaseAt) {
+    return { error: "Choose a date and time for it to open." };
+  }
+
+  try {
+    await updateNode(id, { release_at: open ? "" : releaseAt });
+  } catch (error) {
+    return { error: describe(error) };
+  }
+
+  refresh();
+  return {};
+}
+
+/**
  * Saves a node's title and body.
  *
  * The body is authored text, never HTML: the server escapes it and builds the
@@ -826,6 +858,7 @@ export {
   setColourAction,
   renameNodeAction,
   setStatusAction,
+  setReleaseAction,
   deleteNodeAction,
   reorderAction,
 };

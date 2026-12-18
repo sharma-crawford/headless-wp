@@ -4124,6 +4124,93 @@ pcle_unenroll_user( $glance_prog, $student );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# Scheduled release' );
+/* ------------------------------------------------------------------ */
+/*
+ * A unit or module can be held until a date. Participants see a "Coming
+ * soon" card with a title and a date and nothing else; staff preview sees it
+ * whole; the date arriving publishes it, without WP-Cron.
+ */
+
+$rel_prog   = pcle_make_post( 'pcle_program', 'TEST Release Programme' );
+$rel_unit   = pcle_make_post( 'pcle_unit', 'TEST Release Unit', array( '_pcle_program_id' => $rel_prog ) );
+$rel_open   = pcle_make_post( 'pcle_module', 'TEST Release Open', array( '_pcle_unit_id' => $rel_unit ), 'Open body' );
+$rel_held   = pcle_make_post( 'pcle_module', 'TEST Release Held', array( '_pcle_unit_id' => $rel_unit ), 'SECRET held body' );
+array_push( $created_posts, $rel_prog, $rel_unit, $rel_open, $rel_held );
+pcle_enroll_user( $rel_prog, $student );
+
+$future = wp_date( 'Y-m-d\TH:i', time() + 3 * DAY_IN_SECONDS );
+$patch  = fn( $id, $params, $uid = null ) => pcle_authoring_call( $uid ?? $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/{$id}", $params );
+
+$held = $patch( $rel_held, array( 'release_at' => $future ) );
+pcle_eq( $held->get_status(), 200, 'an author can set a release date' );
+pcle_eq( get_post_status( $rel_held ), 'future', 'which holds the module as WordPress\'s "future"' );
+pcle_ok( '' !== $held->get_data()['release_at'], 'and the builder is told when it opens' );
+
+$past = $patch( $rel_open, array( 'release_at' => wp_date( 'Y-m-d\TH:i', time() - HOUR_IN_SECONDS ) ) );
+pcle_eq( $past->get_status(), 400, 'a date in the past is refused' );
+pcle_eq( get_post_status( $rel_open ), 'publish', 'and changes nothing' );
+pcle_eq( $patch( $rel_open, array( 'release_at' => 'next tuesday-ish' ) )->get_status(), 400, 'so is a date that cannot be read' );
+pcle_eq( $patch( $rel_open, array( 'release_at' => $future, 'status' => 'draft' ) )->get_status(), 400, 'a date on something that is not being published is refused' );
+pcle_eq( $patch( $rel_prog, array( 'release_at' => $future ) )->get_status(), 400, 'a programme cannot be held' );
+
+$unit_view = pcle_rest_get( $student, "/platform-cle/v1/units/{$rel_unit}" )->get_data();
+$by_id     = array_column( $unit_view['modules'], null, 'id' );
+pcle_ok( isset( $by_id[ $rel_held ] ), 'a participant sees the held module listed' );
+pcle_ok( ! empty( $by_id[ $rel_held ]['coming_soon'] ) && '' !== $by_id[ $rel_held ]['releases_at'], 'as coming soon, with its date' );
+pcle_ok( empty( $by_id[ $rel_open ]['coming_soon'] ), 'and the open one as itself' );
+pcle_ok( false === strpos( wp_json_encode( $unit_view ), 'SECRET' ), 'the held body is nowhere in the answer' );
+pcle_eq( pcle_rest_get( $student, "/platform-cle/v1/modules/{$rel_held}" )->get_status(), 404, 'and cannot be opened directly' );
+
+$preview = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/units/{$rel_unit}", array( 'preview' => 1 ) )->get_data();
+$prev_by = array_column( $preview['modules'], null, 'id' );
+pcle_ok( isset( $prev_by[ $rel_held ] ) && empty( $prev_by[ $rel_held ]['coming_soon'] ), 'staff preview lists it as itself' );
+pcle_eq( pcle_rest_get( $admin, "/platform-cle/v1/modules/{$rel_held}" )->get_status(), 404, 'staff reading it as a participant is told what a participant is' );
+pcle_eq(
+	pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/modules/{$rel_held}", array( 'preview' => 1 ) )->get_status(),
+	200,
+	'but preview opens it'
+);
+
+// A held unit hides what is inside it, and is itself a card in the programme.
+$rel_unit2  = pcle_make_post( 'pcle_unit', 'TEST Release Unit Two', array( '_pcle_program_id' => $rel_prog ) );
+$rel_inside = pcle_make_post( 'pcle_module', 'TEST Release Inside', array( '_pcle_unit_id' => $rel_unit2 ), 'inside' );
+array_push( $created_posts, $rel_unit2, $rel_inside );
+$patch( $rel_unit2, array( 'release_at' => $future ) );
+$program_view = array_column( pcle_rest_get( $student, "/platform-cle/v1/programs/{$rel_prog}" )->get_data()['units'], null, 'id' );
+pcle_ok( ! empty( $program_view[ $rel_unit2 ]['coming_soon'] ) && array() === $program_view[ $rel_unit2 ]['modules'], 'a held unit is a card with nothing inside' );
+pcle_eq( pcle_rest_get( $student, "/platform-cle/v1/units/{$rel_unit2}" )->get_status(), 404, 'the unit itself cannot be opened' );
+pcle_eq( pcle_rest_get( $student, "/platform-cle/v1/modules/{$rel_inside}" )->get_status(), 404, 'nor the module inside it, though that module is published' );
+
+// Clearing the date, or publishing without one, opens it now.
+pcle_eq( $patch( $rel_unit2, array( 'release_at' => '' ) )->get_status(), 200, 'clearing the date works' );
+pcle_eq( get_post_status( $rel_unit2 ), 'publish', 'and opens it' );
+pcle_eq( pcle_rest_get( $student, "/platform-cle/v1/modules/{$rel_inside}" )->get_status(), 200, 'so what is inside is readable' );
+$patch( $rel_held, array( 'status' => 'publish' ) );
+pcle_eq( get_post_status( $rel_held ), 'publish', 'publishing a held item without a date opens it, not re-holds it' );
+
+// The date arriving publishes it, with no cron.
+$patch( $rel_held, array( 'release_at' => $future ) );
+// WordPress itself publishes anything saved with a past date, so an overdue
+// item (cron late) can only be made by writing the row.
+$wpdb->update( $wpdb->posts, array( 'post_status' => 'future', 'post_date' => wp_date( 'Y-m-d H:i:s', time() - 60 ), 'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ), array( 'ID' => $rel_held ) );
+clean_post_cache( $rel_held );
+pcle_eq( get_post_status( $rel_held ), 'future', 'a held module whose date has passed is still held until something sweeps' );
+delete_transient( 'pcle_release_sweep' );
+// Runs on rest_api_init, which fires once per request in production but only
+// once per process here, so it is called directly.
+pcle_eq( pcle_publish_due_releases(), 1, 'the sweep publishes what is due' );
+pcle_eq( get_post_status( $rel_held ), 'publish', 'so the module opens' );
+pcle_eq( pcle_publish_due_releases(), 0, 'and does not run again within thirty seconds' );
+pcle_ok( has_action( 'rest_api_init', 'pcle_publish_due_releases' ), 'it is hooked to every REST request' );
+
+// Instructors who may not edit the programme may not schedule in it.
+pcle_eq( $patch( $rel_held, array( 'release_at' => $future ), $outsider )->get_status(), 403, 'someone who may not edit the programme cannot schedule it' );
+
+pcle_unenroll_user( $rel_prog, $student );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();

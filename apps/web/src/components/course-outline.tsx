@@ -49,6 +49,18 @@ export default function CourseOutline({
         {program.units.map((unit) => {
           const unitCurrent = current.unit === unit.id;
 
+          // Held until a date: named, not linked.
+          if (unit.coming_soon) {
+            return (
+              <li key={unit.id} className="px-2 py-1 text-xs font-semibold tracking-wide text-zinc-400 uppercase">
+                {decodeEntities(unit.title)}
+                <span className="ml-1.5 rounded-full bg-zinc-200 px-1.5 py-px text-[10px] font-semibold text-zinc-600 normal-case">
+                  Coming soon
+                </span>
+              </li>
+            );
+          }
+
           return (
             <li key={unit.id}>
               <Link
@@ -65,6 +77,20 @@ export default function CourseOutline({
               <ol className="mt-1.5 space-y-0.5">
                 {unit.modules.map((module) => {
                   const here = current.module === module.id;
+
+                  if (module.coming_soon) {
+                    return (
+                      <li key={module.id} className="flex items-start gap-2.5 px-2 py-1.5 text-zinc-400">
+                        <Tick done={false} current={false} />
+                        <span>
+                          {decodeEntities(module.title)}
+                          <span className="ml-1.5 rounded-full bg-zinc-200 px-1.5 py-px text-[10px] font-semibold text-zinc-600">
+                            Coming soon
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  }
 
                   return (
                     <li key={module.id}>

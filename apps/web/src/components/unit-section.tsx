@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ChevronRightIcon, RadioIcon } from "lucide-react";
+import { ChevronRightIcon, ClockIcon, RadioIcon } from "lucide-react";
 
 import { ColourDot, ColourStrip } from "@/components/colour-marks";
 import SessionActions from "@/components/webinars/session-actions";
 import { decodeEntities } from "@/lib/html";
 import { keepPreview } from "@/lib/preview";
-import { calendarHref, scheduled } from "@/lib/sessions";
+import { calendarHref, releaseLabel, scheduled } from "@/lib/sessions";
 import type { Unit } from "@/lib/types";
 
 /**
@@ -33,6 +33,22 @@ export default function UnitSection({
   const title = decodeEntities(unit.title);
   const { completed, total, percentage } = unit.progress;
   const done = total > 0 && completed === total;
+
+  // Held until a date: a title and when it opens, nothing to open.
+  if (unit.coming_soon) {
+    return (
+      <section className="relative overflow-hidden rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-6 py-5">
+        <ColourStrip swatch={unit.color} />
+        {index !== undefined && (
+          <p className="text-xs font-semibold tracking-[0.12em] text-zinc-500 uppercase">
+            Unit {index}
+          </p>
+        )}
+        <Heading className="mt-1 text-xl font-semibold text-zinc-700">{title}</Heading>
+        <ComingSoon at={unit.releases_at} className="mt-2" />
+      </section>
+    );
+  }
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)]">
@@ -94,7 +110,21 @@ export default function UnitSection({
 
       {unit.modules.length > 0 && (
         <ul className="divide-y divide-zinc-100 border-t border-zinc-100">
-          {unit.modules.map((module) => (
+          {unit.modules.map((module) =>
+            module.coming_soon ? (
+              <li key={module.id} className="flex items-center gap-4 bg-zinc-50 px-6 py-3.5">
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 shrink-0 place-items-center rounded-full border-2 border-dashed border-zinc-300 text-zinc-400"
+                >
+                  <ClockIcon className="size-3" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium text-zinc-600">{decodeEntities(module.title)}</span>
+                  <ComingSoon at={module.releases_at} className="mt-0.5" />
+                </span>
+              </li>
+            ) : (
             <li key={module.id}>
               <Link
                 href={keepPreview(`/modules/${module.id}`, preview)}
@@ -145,7 +175,8 @@ export default function UnitSection({
                 />
               </Link>
             </li>
-          ))}
+            )
+          )}
         </ul>
       )}
 
@@ -196,5 +227,19 @@ export default function UnitSection({
         </div>
       )}
     </section>
+  );
+}
+
+/** "Coming soon · opens Mon, Apr 12": what a held item says in place of itself. */
+function ComingSoon({ at, className }: { at?: string; className?: string }) {
+  const label = at ? releaseLabel(at) : "";
+
+  return (
+    <p className={`flex items-center gap-1.5 text-sm text-zinc-500 ${className ?? ""}`}>
+      <span className="rounded-full bg-zinc-200 px-2 py-0.5 text-xs font-semibold text-zinc-700">
+        Coming soon
+      </span>
+      {label && <span>Opens {label}</span>}
+    </p>
   );
 }

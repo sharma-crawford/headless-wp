@@ -75,6 +75,13 @@ function scheduled(iso: string): {
   };
 }
 
+/** "Mon, Apr 12" for a release date, or "" if it cannot be read. */
+function releaseLabel(iso: string): string {
+  const when = scheduled(iso);
+
+  return when ? `${when.weekday}, ${when.month} ${when.day}` : "";
+}
+
 /** "in 3 days", "in 2 h 5 min", "in 12 min". */
 function untilText(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -99,5 +106,5 @@ function calendarHref(id: number): string {
   return `/webinars/sessions/${id}/calendar`;
 }
 
-export { JOIN_OPENS_MINUTES, calendarHref, endMs, phaseAt, scheduled, startMs, untilText };
+export { JOIN_OPENS_MINUTES, calendarHref, endMs, phaseAt, releaseLabel, scheduled, startMs, untilText };
 export type { Phase, SessionTimes };

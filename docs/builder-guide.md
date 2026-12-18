@@ -52,6 +52,14 @@ That consistency is what makes no-code editing possible.
    `evidence-admission-flowchart`. A key nobody has built yet shows nothing. An
    attached MP3 or M4A shows as a player in the lesson. Files over 4 MB are sent
    straight to WordPress, so a song attaches whole; the server's own limit applies.
+   To release a unit or module on a date (for example, videos that open the week
+   of April 12), open it and use **Release date**: pick the date and time in the
+   site's timezone, then **Hold until this date**. It is published, and held:
+   participants see its title and "Coming soon · Opens Mon, Apr 12", and nothing
+   of its body, files or links. On the date it opens by itself. **Open now**
+   releases it early. A unit that is held hides every module inside it. Staff see
+   it whole in preview. Only units and modules can be held; a webinar already has
+   its own live-session date.
 5. Add a **quiz** to a module: questions, correct answers, a pass mark, and
    whether passing is required to complete the module.
 6. Open the programme's settings:

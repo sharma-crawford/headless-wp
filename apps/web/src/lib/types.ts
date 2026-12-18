@@ -30,6 +30,10 @@ type ModuleSummary = {
   color: Swatch | null;
   /** Only ever true in an author's preview, which shows drafts. */
   draft?: boolean;
+  /** Held until a date: a title and a date, nothing more. */
+  coming_soon?: boolean;
+  /** When a held item opens, ISO 8601 in the site's timezone. */
+  releases_at?: string;
 };
 
 type SessionEvent = {
@@ -59,6 +63,9 @@ type Unit = {
   color: Swatch | null;
   modules: ModuleSummary[];
   events: SessionEvent[];
+  /** Held until a date: listed as a card, with nothing inside. */
+  coming_soon?: boolean;
+  releases_at?: string;
 };
 
 type UnitDetail = Unit & {
@@ -634,6 +641,8 @@ type TreeNode = Authorship & {
   children: TreeNode[];
   /** Events only. */
   starts_at?: string;
+  /** Units and modules: when a held one opens, or "" when it is not held. */
+  release_at?: string;
   /** Scenarios only. */
   has_model_answer?: boolean;
   /** Quizzes only: how many questions have been written. */

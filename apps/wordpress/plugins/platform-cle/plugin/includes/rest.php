@@ -240,7 +240,9 @@ function pcle_rest_shape_module( $module ) {
 		'completed' => ( ! pcle_previewing_as_participant() && pcle_is_module_complete( $module->ID ) ),
 		'color'     => pcle_participant_colour( $module->ID ),
 		// Only ever true in an author's preview, which shows drafts so they can be checked.
-		'draft'     => 'publish' !== $module->post_status,
+		'draft'     => ! in_array( $module->post_status, array( 'publish', 'future' ), true ),
+		// Set on a held module (an author's preview shows them whole).
+		'releases_at' => pcle_get_release_at( $module ),
 	);
 }
 
@@ -285,6 +287,33 @@ function pcle_rest_shape_event( $event ) {
 }
 
 /**
+ * Query overrides that let a listing include what is held.
+ *
+ * A participant is shown held items as "Coming soon" beside what is open.
+ * A preview already includes every status, and shows them whole.
+ *
+ * @return array
+ */
+function pcle_rest_listing_args() {
+	return pcle_previewing_as_participant() ? array() : array( 'post_status' => array( 'publish', 'future' ) );
+}
+
+/**
+ * Shapes a unit or module in a listing: whole if it is open, a "Coming soon"
+ * card if it is held and the reader is not previewing.
+ *
+ * @param WP_Post $post Unit or module.
+ * @return array
+ */
+function pcle_rest_shape_listed_item( $post ) {
+	if ( 'future' === $post->post_status && ! pcle_previewing_as_participant() ) {
+		return pcle_rest_shape_coming_soon( $post );
+	}
+
+	return 'pcle_unit' === $post->post_type ? pcle_rest_shape_unit( $post ) : pcle_rest_shape_module( $post );
+}
+
+/**
  * Shapes a unit, optionally with its modules and events.
  *
  * @param WP_Post $unit     Unit.
@@ -301,7 +330,7 @@ function pcle_rest_shape_unit( $unit, $children = true ) {
 	);
 
 	if ( $children ) {
-		$shaped['modules'] = array_map( 'pcle_rest_shape_module', pcle_get_modules( $unit->ID ) );
+		$shaped['modules'] = array_map( 'pcle_rest_shape_listed_item', pcle_get_modules( $unit->ID, pcle_rest_listing_args() ) );
 		$shaped['events']  = array_map( 'pcle_rest_shape_event', pcle_get_events( $unit->ID ) );
 	}
 
@@ -339,6 +368,15 @@ function pcle_rest_guard_item( $request, $post_type ) {
 		: array( 'publish' );
 
 	if ( $post_type !== get_post_type( $id ) || ! in_array( get_post_status( $id ), $statuses, true ) ) {
+		return new WP_Error(
+			'pcle_not_found',
+			__( 'Not found.', 'platform-cle' ),
+			array( 'status' => 404 )
+		);
+	}
+
+	// A module inside a held unit is as unreadable as the unit (release.php).
+	if ( empty( $request['preview'] ) && ! pcle_user_is_staff() && pcle_has_held_ancestor( $id ) ) {
 		return new WP_Error(
 			'pcle_not_found',
 			__( 'Not found.', 'platform-cle' ),
@@ -490,7 +528,7 @@ function pcle_rest_get_program( $request ) {
 			// Where a webinar's participant actually goes. 0 for a series, or
 			// for a webinar whose module is not published yet.
 			'webinar_module' => pcle_get_webinar_module_id( $program->ID ),
-			'units'          => array_map( 'pcle_rest_shape_unit', pcle_get_units( $program->ID ) ),
+			'units'          => array_map( 'pcle_rest_shape_listed_item', pcle_get_units( $program->ID, pcle_rest_listing_args() ) ),
 		)
 	);
 }
