@@ -11,6 +11,7 @@ import {
   verifySignup,
   WordPressApiError,
   WordPressAuthError,
+  WordPressLockedError,
 } from "@/lib/wordpress";
 
 type LoginActionState = {
@@ -31,6 +32,10 @@ async function loginAction(
   try {
     await login(username, password);
   } catch (error) {
+    if (error instanceof WordPressLockedError) {
+      return { error: error.message };
+    }
+
     if (error instanceof WordPressAuthError) {
       return { error: "Invalid username or password." };
     }

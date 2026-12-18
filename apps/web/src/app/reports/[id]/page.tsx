@@ -70,7 +70,16 @@ function ParticipantRow({
       </td>
 
       <td className="py-3.5 pr-4 text-sm text-zinc-600">
-        <RecordedDate value={row.enrolled_at} />
+        {row.access === "plan" ? (
+          <span className="text-zinc-500">Plan{row.plan ? `: ${row.plan}` : ""}</span>
+        ) : (
+          <>
+            <RecordedDate value={row.enrolled_at} />
+            {row.access === "both" && (
+              <span className="block text-xs text-zinc-500">also Plan{row.plan ? `: ${row.plan}` : ""}</span>
+            )}
+          </>
+        )}
       </td>
 
       <td className="py-3.5 pr-4 text-sm text-zinc-900">
@@ -119,11 +128,16 @@ function ParticipantRow({
       </td>
 
       <td className="py-3.5 pr-6 text-right">
-        <RemoveParticipant
-          programId={programId}
-          userId={row.id}
-          name={row.name}
-        />
+        {row.access === "plan" ? (
+          // Not enrolled, so there is nothing to remove: their access is their plan's.
+          <span className="text-xs text-zinc-400">via plan</span>
+        ) : (
+          <RemoveParticipant
+            programId={programId}
+            userId={row.id}
+            name={row.name}
+          />
+        )}
       </td>
     </tr>
   );

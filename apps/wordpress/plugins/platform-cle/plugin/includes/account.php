@@ -139,13 +139,24 @@ function pcle_rest_shape_account( $user ) {
  * @return true|WP_Error
  */
 function pcle_account_confirm_password( $user, $password ) {
+	// The same guessing limit as signing in: this is also a password check.
+	$locked = pcle_login_guard( null, $user->user_login );
+
+	if ( is_wp_error( $locked ) ) {
+		return $locked;
+	}
+
 	if ( '' === $password || ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+		pcle_login_record_failure( $user->user_login );
+
 		return new WP_Error(
 			'pcle_wrong_password',
 			__( 'Your current password is not right.', 'platform-cle' ),
 			array( 'status' => 403 )
 		);
 	}
+
+	delete_transient( pcle_login_throttle_key( $user->user_login ) );
 
 	return true;
 }

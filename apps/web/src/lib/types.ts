@@ -250,6 +250,10 @@ type ReportParticipant = {
   name: string;
   email: string;
   enrolled_at: string | null;
+  /** How they are in the cohort: enrolled by hand, through a plan, or both. */
+  access: "enrolled" | "plan" | "both";
+  /** The plan that covers the programme for them, when there is one. */
+  plan: string;
   completed: number;
   total: number;
   percent: number;
@@ -396,6 +400,9 @@ export type {
   Cohort,
   Billing,
   BillingSettings,
+  CertificateResult,
+  SearchResponse,
+  SearchResult,
   SubscriberMonth,
   SubscriberReport,
   HeldPlan,
@@ -482,6 +489,31 @@ type Plan = {
   /** Administrators only: PayPal's id for the billing plan this is sold as. */
   paypal_plan_id?: string;
 };
+
+/** What a reader may have of a programme's certificate. */
+type CertificateResult = {
+  /** available: a real one. draft: staff review only. not_finished / not_issuable: nothing to hand over. */
+  status: "available" | "draft" | "not_finished" | "not_issuable";
+  finished: boolean;
+  /** Staff only: what is still missing before certificates can be issued. */
+  blockers?: string[];
+  html?: string;
+};
+
+/** One hit from searching the content a reader can open. */
+type SearchResult = {
+  id: number;
+  type: "program" | "unit" | "module";
+  title: string;
+  /** A short piece of text around the match. */
+  snippet: string;
+  /** Where it matched: the title, the body, or a video's transcript. */
+  in: "title" | "text" | "transcript";
+  program: Ref | null;
+  unit: Ref | null;
+};
+
+type SearchResponse = { query: string; results: SearchResult[]; limit: number };
 
 /** One month of the subscriber report: who held a plan at the month's end. */
 type SubscriberMonth = {
