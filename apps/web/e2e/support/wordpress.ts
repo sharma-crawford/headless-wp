@@ -291,6 +291,18 @@ class WordPress {
     }
   }
 
+  /** Opens or closes public sign-up, so a test does not depend on what an earlier run left. */
+  async setSignupOpen(open: boolean): Promise<void> {
+    const response = await this.api.post(`${API}/platform-cle/v1/signup-settings`, {
+      headers: this.headers,
+      data: { open },
+    });
+
+    if (!response.ok()) {
+      throw new Error(`Could not set sign-up: ${await response.text()}`);
+    }
+  }
+
   /** `cascade` takes everything under it too — needed for a whole programme. */
   async deleteNode(id: number, cascade = false): Promise<void> {
     await this.api.delete(

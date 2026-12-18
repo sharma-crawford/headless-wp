@@ -59,6 +59,7 @@ require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/transcripts.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/rest-authoring.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/direct-upload.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/learner-access.php';
+require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/signup.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/backup.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/demo-data.php';
 

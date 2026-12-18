@@ -281,6 +281,45 @@ async function resetPassword(login: string, key: string, password: string): Prom
   });
 }
 
+/** Whether the public may sign themselves up. Public: the sign-in page asks. */
+async function getSignupOpen(): Promise<boolean> {
+  try {
+    const result = (await wordpressFetch("/platform-cle/v1/signup-settings")) as { open?: boolean };
+    return Boolean(result.open);
+  } catch {
+    // Not knowing is closed: an offer to sign up that then fails is worse than no offer.
+    return false;
+  }
+}
+
+/** An administrator opens or closes public sign-up. */
+async function setSignupOpen(open: boolean): Promise<void> {
+  await wordpressFetch("/platform-cle/v1/signup-settings", {
+    auth: true,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ open }),
+  });
+}
+
+/** Starts a sign-up: the plugin emails a link, and makes no account until it is followed. */
+async function requestSignup(input: { email: string; name: string; plan: string; website: string }): Promise<void> {
+  await wordpressFetch("/platform-cle/v1/account/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+/** Follows the emailed link: makes the account and returns what the set-password page needs. */
+async function verifySignup(key: string): Promise<{ login: string; key: string }> {
+  return wordpressFetch("/platform-cle/v1/account/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key }),
+  }) as Promise<{ login: string; key: string }>;
+}
+
 async function getMyTraining(): Promise<{ programs: TrainingProgram[] }> {
   return wordpressFetch("/platform-cle/v1/my-training", {
     auth: true,
@@ -825,6 +864,10 @@ export {
   logout,
   requestPasswordReset,
   resetPassword,
+  getSignupOpen,
+  setSignupOpen,
+  requestSignup,
+  verifySignup,
   getMyTraining,
   getProgram,
   getQuizStudy,

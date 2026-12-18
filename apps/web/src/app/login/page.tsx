@@ -5,6 +5,7 @@ import ArmoryNav from "@/components/armory/armory-nav";
 import LoginForm from "@/components/login-form";
 import { PageCode } from "@/components/screen-code";
 import { isAuthenticated } from "@/lib/auth";
+import { getSignupOpen } from "@/lib/wordpress";
 
 /*
  * Depends on the cookie, so it can never be prerendered: a cached signed-out
@@ -67,7 +68,7 @@ export default async function LoginPage({
               Your password is changed. Sign in with the new one.
             </p>
           )}
-          <LoginForm />
+          <LoginForm signupOpen={await getSignupOpen()} />
         </div>
         <PageCode code="P0" />
       </main>
