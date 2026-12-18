@@ -4085,7 +4085,7 @@ $checklist = function ( $program ) {
 $glance_prog     = pcle_make_post( 'pcle_program', 'TEST Glance Programme' );
 $created_posts[] = $glance_prog;
 $items           = $checklist( $glance_prog );
-pcle_eq( array_keys( $items ), array( 'summary', 'content', 'credits', 'quizzes', 'drafts', 'cover' ), 'the checklist has its six lines, in order' );
+pcle_eq( array_keys( $items ), array( 'summary', 'content', 'transcripts', 'credits', 'quizzes', 'drafts', 'cover' ), 'the checklist has its seven lines, in order' );
 pcle_ok( ! $items['summary']['done'], 'an empty programme has no summary' );
 pcle_ok( ! $items['content']['done'], 'nor any module' );
 
@@ -4107,7 +4107,7 @@ pcle_ok( ! $items['drafts']['done'], 'a draft inside is flagged' );
 pcle_eq( $items['drafts']['node_id'], $glance_module, 'and named too' );
 
 $glance_tree = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/authoring/programs/{$glance_prog}/tree" )->get_data();
-pcle_eq( count( $glance_tree['checklist'] ), 6, 'the builder\'s tree carries the checklist' );
+pcle_eq( count( $glance_tree['checklist'] ), 7, 'the builder\'s tree carries the checklist' );
 pcle_eq( $glance_tree['cohort'], array( 'participants' => 0, 'percent' => 0 ), 'and an empty cohort' );
 
 $listed = wp_list_filter( pcle_authoring_call( $admin, 'GET', '/platform-cle/v1/authoring/programs' )->get_data()['programs'], array( 'id' => $glance_prog ) );
@@ -4208,6 +4208,60 @@ pcle_ok( has_action( 'rest_api_init', 'pcle_publish_due_releases' ), 'it is hook
 pcle_eq( $patch( $rel_held, array( 'release_at' => $future ), $outsider )->get_status(), 403, 'someone who may not edit the programme cannot schedule it' );
 
 pcle_unenroll_user( $rel_prog, $student );
+wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
+pcle_section( '# Video transcripts' );
+/* ------------------------------------------------------------------ */
+/*
+ * A video is hosted elsewhere, so the platform keeps its text beside it:
+ * saved by authors, shown to participants who may see the module, flagged
+ * in the checklist while missing, and carried through a backup.
+ */
+
+$tr_prog   = pcle_make_post( 'pcle_program', 'TEST Transcript Programme' );
+$tr_unit   = pcle_make_post( 'pcle_unit', 'TEST Transcript Unit', array( '_pcle_program_id' => $tr_prog ) );
+$tr_video  = pcle_make_post( 'pcle_module', 'TEST Transcript Video', array( '_pcle_unit_id' => $tr_unit ) );
+$tr_text   = pcle_make_post( 'pcle_module', 'TEST Transcript Reading', array( '_pcle_unit_id' => $tr_unit ), 'Just words.' );
+array_push( $created_posts, $tr_prog, $tr_unit, $tr_video, $tr_text );
+wp_update_post( array( 'ID' => $tr_video, 'post_content' => "<!-- wp:embed {\"url\":\"https://www.youtube.com/watch?v=x\"} -->\n<figure class=\"wp-block-embed\"></figure>\n<!-- /wp:embed -->" ) );
+pcle_enroll_user( $tr_prog, $student );
+
+pcle_ok( pcle_module_has_video( $tr_video ), 'a module with an embed block has a video' );
+pcle_ok( ! pcle_module_has_video( $tr_text ), 'a module of words does not' );
+
+$checks = array_column( pcle_program_checklist( $tr_prog ), null, 'key' );
+pcle_ok( ! $checks['transcripts']['done'], 'a video without a transcript is flagged' );
+pcle_eq( $checks['transcripts']['node_id'], $tr_video, 'and named, so the builder can link to it' );
+pcle_ok( false !== strpos( $checks['transcripts']['label'], '1 video' ), 'and counted' );
+
+$saved = pcle_authoring_call( $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/{$tr_video}", array( 'transcript' => "<b>Welcome</b> to the course.\r\n\r\n\r\n\r\nSecond paragraph.   \n<script>alert(1)</script>" ) );
+pcle_eq( $saved->get_status(), 200, 'an author can save a transcript' );
+$stored = pcle_get_transcript( $tr_video );
+pcle_ok( false === strpos( $stored, '<' ), 'markup is stripped' );
+pcle_ok( false !== strpos( $stored, "Welcome to the course.\n\nSecond paragraph." ), 'paragraphs are kept and runs of blank lines collapsed' );
+pcle_ok( $saved->get_data()['has_transcript'] && $saved->get_data()['has_video'], 'the builder is told the module has a video and its text' );
+pcle_eq( pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/authoring/nodes/{$tr_video}" )->get_data()['transcript'], $stored, 'the builder reads it back whole' );
+
+$checks = array_column( pcle_program_checklist( $tr_prog ), null, 'key' );
+pcle_ok( $checks['transcripts']['done'], 'the checklist line ticks once it is written' );
+
+pcle_eq( pcle_authoring_call( $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/{$tr_unit}", array( 'transcript' => 'nope' ) )->get_status(), 400, 'only a module can have one' );
+
+$seen = pcle_rest_get( $student, "/platform-cle/v1/modules/{$tr_video}" );
+pcle_eq( $seen->get_data()['transcript'], $stored, 'an enrolled participant gets it with the module' );
+pcle_eq( pcle_rest_get( $outsider, "/platform-cle/v1/modules/{$tr_video}" )->get_status(), 403, 'someone not enrolled gets neither' );
+$public = pcle_rest_get( $student, "/wp/v2/pcle_module/{$tr_video}" );
+pcle_ok( false === strpos( wp_json_encode( $public->get_data() ), 'Second paragraph' ), 'and it is not on the generic wp/v2 route' );
+pcle_eq( pcle_rest_get( $student, "/platform-cle/v1/modules/{$tr_text}" )->get_data()['transcript'], '', 'a module without one says so with an empty string' );
+
+$exported = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/authoring/programs/{$tr_prog}/export" )->get_data();
+pcle_ok( false !== strpos( wp_json_encode( $exported ), 'Second paragraph' ), 'a backup carries the transcript' );
+
+pcle_authoring_call( $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/{$tr_video}", array( 'transcript' => '' ) );
+pcle_eq( pcle_get_transcript( $tr_video ), '', 'saving nothing removes it' );
+
+pcle_unenroll_user( $tr_prog, $student );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */

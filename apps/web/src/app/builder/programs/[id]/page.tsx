@@ -383,6 +383,7 @@ function Checklist({ items }: { programmeId: number; items: ChecklistItem[] }) {
   const fixHref: Record<string, string | null> = {
     summary: null,
     content: null,
+    transcripts: null,
     credits: "?tab=details",
     cover: "?tab=details",
     quizzes: null,

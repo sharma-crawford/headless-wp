@@ -219,6 +219,21 @@ export default async function ModulePage({
         {studySubject && <Link href={`/study/${studySubject}`} className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-5 py-2 font-semibold text-white hover:bg-brand-700">Open the interactive course →</Link>}
         <WpContent html={lessonContent} className="mt-8" />
 
+        {courseModule.transcript && (
+          <details className="mt-6 rounded-xl border border-zinc-200 bg-white">
+            <summary className="cursor-pointer px-5 py-3.5 font-medium text-zinc-900">
+              Transcript
+            </summary>
+            <div className="space-y-3 border-t border-zinc-100 px-5 py-4 text-[0.95rem] text-zinc-700">
+              {courseModule.transcript.split(/\n{2,}/).map((paragraph, index) => (
+                <p key={index} className="whitespace-pre-line">
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+          </details>
+        )}
+
         <ResourceList
           title="Practice scenarios"
           description="Work through these before the live session."

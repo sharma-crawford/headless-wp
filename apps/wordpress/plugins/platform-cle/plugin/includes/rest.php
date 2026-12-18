@@ -586,6 +586,8 @@ function pcle_rest_get_module( $request ) {
 				: ( pcle_user_is_staff() || pcle_program_allows_self_completion( $program ? $program->ID : 0 ) ),
 			'unit'      => pcle_rest_shape_ref( $unit ),
 			'program'   => pcle_rest_shape_ref( $program ),
+			// The text of the video, if the author wrote one (transcripts.php).
+			'transcript' => pcle_get_transcript( $module->ID ),
 			// A webinar's module is the whole programme, so the app drops the
 			// programme and unit from the trail rather than link to screens a
 			// webinar skips.
