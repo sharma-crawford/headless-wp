@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * deployed by copying files, so waiting for activation would leave sites on
  * the old schema indefinitely.
  */
-const PCLE_DB_VERSION = 5;
+const PCLE_DB_VERSION = 6;
 
 /** Option holding the installed schema version. */
 const PCLE_DB_VERSION_OPTION = 'pcle_db_version';
@@ -42,6 +42,16 @@ const PCLE_DB_VERSION_OPTION = 'pcle_db_version';
 function pcle_enrollments_table() {
 	global $wpdb;
 	return $wpdb->prefix . 'pcle_enrollments';
+}
+
+/**
+ * Fully-qualified name of the plan events table (plan-events.php).
+ *
+ * @return string
+ */
+function pcle_plan_events_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'pcle_plan_events';
 }
 
 /**
@@ -162,6 +172,22 @@ function pcle_install_schema() {
 	 * read, and item-level analysis stays possible without a second table.
 	 */
 	$attempts = pcle_quiz_attempts_table();
+
+	// Schema 6: the history of who held which plan. See plan-events.php.
+	dbDelta(
+		"CREATE TABLE " . pcle_plan_events_table() . " (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) unsigned NOT NULL,
+			event varchar(40) NOT NULL DEFAULT '',
+			plan_id varchar(64) NOT NULL DEFAULT '',
+			source varchar(10) NOT NULL DEFAULT 'manual',
+			until_date date NULL DEFAULT NULL,
+			occurred_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY user_time (user_id,id),
+			KEY occurred_at (occurred_at)
+		) {$charset_collate};"
+	);
 
 	dbDelta(
 		"CREATE TABLE {$attempts} (
@@ -398,6 +424,7 @@ function pcle_maybe_upgrade_schema() {
 	pcle_install_schema();
 	pcle_migrate_legacy_meta();
 	pcle_migrate_week_to_unit();
+	pcle_seed_plan_events();
 
 	update_option( PCLE_DB_VERSION_OPTION, PCLE_DB_VERSION );
 }

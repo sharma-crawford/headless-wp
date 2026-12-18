@@ -55,9 +55,14 @@ export default async function PlansPage() {
         title="Plans"
         intro="Ranked tiers: each plan opens every programme at its rank or below. Set a programme's rank on the programme itself."
         actions={
-          <Button variant="outline" nativeButton={false} render={<Link href="/pricing" />}>
-            See the Pricing page
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button variant="outline" nativeButton={false} render={<Link href="/reports/subscribers" />}>
+              Subscribers by month
+            </Button>
+            <Button variant="outline" nativeButton={false} render={<Link href="/pricing" />}>
+              See the Pricing page
+            </Button>
+          </span>
         }
       />
 
