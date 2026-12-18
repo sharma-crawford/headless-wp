@@ -7,6 +7,7 @@ import {
   deletePlan,
   savePlan,
   setPersonPlan,
+  setSignupOpen,
   updateNode,
 } from "@/lib/wordpress";
 
@@ -135,3 +136,18 @@ async function setProgramAccessAction(
 
 export { deletePlanAction, savePlanAction, setPersonPlanAction, setProgramAccessAction };
 export type { PlanActionState };
+
+/** An administrator opens or closes public sign-up. */
+export async function setSignupOpenAction(
+  _prev: PlanActionState,
+  formData: FormData
+): Promise<PlanActionState> {
+  try {
+    await setSignupOpen(formData.get("open") === "1");
+  } catch (error) {
+    return { error: describe(error) };
+  }
+
+  refresh();
+  return { saved: true };
+}

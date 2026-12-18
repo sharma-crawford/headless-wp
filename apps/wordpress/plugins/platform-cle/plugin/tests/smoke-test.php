@@ -4211,6 +4211,121 @@ pcle_unenroll_user( $rel_prog, $student );
 wp_set_current_user( 0 );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# Self sign-up' );
+/* ------------------------------------------------------------------ */
+/*
+ * Nobody exists until the address is proven; the routes answer alike for
+ * everyone; the door is closed until an administrator opens it; and the
+ * account that results is a plain student, enrolled in nothing.
+ */
+
+$su_mails = array();
+$su_capture = function ( $null, $atts ) use ( &$su_mails ) {
+	$su_mails[] = array( 'to' => $atts['to'], 'subject' => $atts['subject'], 'body' => $atts['message'] );
+	return true;
+};
+add_filter( 'pre_wp_mail', $su_capture, 10, 2 );
+$su_app = function () {
+	return 'https://app.test';
+};
+add_filter( 'pcle_app_url', $su_app );
+
+$su_email = 'test+signup' . wp_generate_password( 6, false, false ) . '@example.test';
+$su_post  = function ( $route, $body ) {
+	return pcle_authoring_call( 0, 'POST', "/platform-cle/v1/account/{$route}", $body );
+};
+$su_clear = function () use ( &$su_email ) {
+	global $wpdb;
+	// Direct deletes, so this works whether or not an object cache holds transients.
+	foreach ( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE '\\_transient%pcle\\_signup\\_%'" ) as $name ) {
+		delete_option( $name );
+	}
+	foreach ( array( 'pcle_signup_mail_' . md5( strtolower( $su_email ) ), 'pcle_signup_for_' . md5( strtolower( $su_email ) ) ) as $t ) {
+		delete_transient( $t );
+	}
+};
+$su_clear();
+delete_option( PCLE_SIGNUP_OPEN_OPTION );
+
+pcle_ok( ! pcle_signup_is_open(), 'sign-up starts closed' );
+pcle_eq( pcle_authoring_call( 0, 'GET', '/platform-cle/v1/signup-settings' )->get_data(), array( 'open' => false ), 'and the public can see that it is' );
+pcle_eq( $su_post( 'signup', array( 'email' => $su_email ) )->get_status(), 403, 'a closed door refuses a sign-up' );
+pcle_eq( count( $su_mails ), 0, 'and sends nothing' );
+pcle_eq( pcle_authoring_call( $student, 'POST', '/platform-cle/v1/signup-settings', array( 'open' => true ) )->get_status(), 403, 'a participant cannot open it' );
+pcle_eq( pcle_authoring_call( $admin, 'POST', '/platform-cle/v1/signup-settings', array( 'open' => true ) )->get_data(), array( 'open' => true ), 'an administrator can' );
+$su_clear();
+
+// A bad address is said so plainly; a bot's filled honeypot looks like success but sends nothing.
+pcle_eq( $su_post( 'signup', array( 'email' => 'not an email' ) )->get_status(), 400, 'an invalid address is refused' );
+pcle_eq( $su_post( 'signup', array( 'email' => $su_email, 'website' => 'http://spam.test' ) )->get_data(), array( 'sent' => true ), 'a filled honeypot looks accepted' );
+pcle_eq( count( $su_mails ), 0, 'but sends nothing' );
+pcle_ok( ! get_user_by( 'email', $su_email ), 'and makes nothing' );
+
+$res = $su_post( 'signup', array( 'email' => $su_email, 'name' => 'Sam <b>Signup</b>' ) );
+pcle_eq( $res->get_data(), array( 'sent' => true ), 'signing up says the link was sent' );
+pcle_eq( count( $su_mails ), 1, 'and sends one email' );
+pcle_ok( ! get_user_by( 'email', $su_email ), 'but no account exists until the link is followed' );
+preg_match( '#https://app\.test/verify-email\?key=([A-Za-z0-9]+)#', $su_mails[0]['body'], $m );
+$su_key = $m[1] ?? '';
+pcle_ok( '' !== $su_key, 'the email carries the app\'s verify link' );
+pcle_ok( false === get_transient( 'pcle_signup_' . $su_key ), 'and the raw key is not what is stored' );
+
+$su_post( 'signup', array( 'email' => $su_email ) );
+pcle_eq( count( $su_mails ), 1, 'asking again at once sends nothing more' );
+
+pcle_eq( $su_post( 'verify', array( 'key' => 'nonsense-nonsense-nonsense' ) )->get_status(), 400, 'a made-up key is refused' );
+pcle_eq( $su_post( 'verify', array( 'key' => 'short' ) )->get_status(), 400, 'so is a short one' );
+
+$ok = $su_post( 'verify', array( 'key' => $su_key ) );
+pcle_eq( $ok->get_status(), 200, 'the real link makes the account' );
+$su_user = get_user_by( 'email', $su_email );
+pcle_ok( (bool) $su_user, 'it exists' );
+$created_users[] = $su_user->ID;
+pcle_eq( $su_user->roles, array( 'pcle_student' ), 'as a plain student' );
+pcle_eq( $su_user->display_name, 'Sam Signup', 'with the name cleaned of markup' );
+pcle_ok( (int) get_user_meta( $su_user->ID, '_pcle_email_verified', true ) > 0, 'and the address marked verified' );
+pcle_eq( count( pcle_get_enrolled_programs( $su_user->ID ) ), 0, 'enrolled in nothing' );
+pcle_eq( $ok->get_data()['login'], $su_user->user_login, 'the answer names the login' );
+pcle_ok( ! is_wp_error( check_password_reset_key( $ok->get_data()['key'], $su_user->user_login ) ), 'and carries a key the set-password page accepts' );
+pcle_ok( null !== ( function () use ( &$su_mails ) { foreach ( $su_mails as $x ) { if ( false !== strpos( $x['subject'], 'Welcome' ) ) { return $x; } } return null; } )(), 'a welcome email goes out' );
+
+pcle_eq( $su_post( 'verify', array( 'key' => $su_key ) )->get_status(), 400, 'the link works once' );
+
+// An address that already has an account: same answer on screen, told by email.
+$su_clear();
+$before = count( $su_mails );
+$same   = $su_post( 'signup', array( 'email' => $su_email ) );
+pcle_eq( $same->get_data(), array( 'sent' => true ), 'an existing address gets the same answer' );
+pcle_eq( count( $su_mails ), $before + 1, 'and one email, saying so' );
+pcle_ok( false !== strpos( end( $su_mails )['subject'], 'already have' ), 'which says so' );
+pcle_ok( ! get_user_by( 'email', $su_email ) || 1 === count( get_users( array( 'search' => $su_email, 'search_columns' => array( 'user_email' ) ) ) ), 'and no second account' );
+
+// A link followed after the door closes, or after someone else took the address, makes nothing.
+$su_clear();
+$late = 'test+late' . wp_generate_password( 6, false, false ) . '@example.test';
+$su_post( 'signup', array( 'email' => $late ) );
+preg_match( '#key=([A-Za-z0-9]+)#', end( $su_mails )['body'], $m );
+update_option( PCLE_SIGNUP_OPEN_OPTION, 0 );
+pcle_eq( $su_post( 'verify', array( 'key' => $m[1] ) )->get_status(), 403, 'a link followed after the door closes is refused' );
+pcle_ok( ! get_user_by( 'email', $late ), 'and makes nothing' );
+update_option( PCLE_SIGNUP_OPEN_OPTION, 1 );
+
+// Per-address throttle is per network address, five an hour.
+$su_clear();
+$_SERVER['REMOTE_ADDR'] = '203.0.113.' . wp_rand( 2, 250 );
+$statuses = array();
+for ( $i = 0; $i < 7; $i++ ) {
+	$statuses[] = $su_post( 'signup', array( 'email' => "test+flood{$i}" . wp_generate_password( 4, false, false ) . '@example.test' ) )->get_status();
+}
+pcle_eq( array_count_values( $statuses ), array( 200 => PCLE_SIGNUP_PER_IP_HOUR, 429 => 2 ), 'one network address is limited to a few sign-ups an hour' );
+unset( $_SERVER['REMOTE_ADDR'] );
+
+$su_clear();
+delete_option( PCLE_SIGNUP_OPEN_OPTION );
+remove_filter( 'pre_wp_mail', $su_capture, 10 );
+remove_filter( 'pcle_app_url', $su_app );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();

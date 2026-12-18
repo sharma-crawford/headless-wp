@@ -11,7 +11,8 @@ import PageShell from "@/components/page-shell";
 import PlanForm from "@/components/plans/plan-form";
 import { isAuthenticated } from "@/lib/auth";
 import type { Plan } from "@/lib/types";
-import { WordPressApiError, getMe, getPlans } from "@/lib/wordpress";
+import { WordPressApiError, getMe, getPlans, getSignupOpen } from "@/lib/wordpress";
+import SignupSwitch from "@/components/plans/signup-switch";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export default async function PlansPage() {
     return renderAccessError(error);
   }
 
+  const signupOpen = await getSignupOpen();
   const nextRank = plans.length ? Math.max(...plans.map((plan) => plan.rank)) + 1 : 1;
 
   return (
@@ -56,6 +58,8 @@ export default async function PlansPage() {
           </Button>
         }
       />
+
+      <SignupSwitch open={signupOpen} />
 
       {plans.length === 0 ? (
         <p className="mt-8 rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-10 text-center text-zinc-600">

@@ -15,7 +15,7 @@ import { loginAction } from "@/app/actions/auth";
  * Split out of the route so the route itself can be a server component and
  * answer a question this cannot: whether the reader is already signed in.
  */
-export default function LoginForm() {
+export default function LoginForm({ signupOpen = false }: { signupOpen?: boolean }) {
   const [state, formAction, pending] = useActionState(loginAction, {});
 
   return (
@@ -66,6 +66,14 @@ export default function LoginForm() {
           Forgot your password?
         </Link>
       </p>
+
+      {signupOpen && (
+        <p className="mt-3 text-center text-sm">
+          <Link href="/signup" className="text-zinc-700 hover:text-zinc-950 hover:underline">
+            New here? Create an account
+          </Link>
+        </p>
+      )}
 
       {/* Somewhere to go for anyone who arrived here by accident. */}
       <p className="mt-3 text-center text-sm">

@@ -2,7 +2,16 @@
 
 import { redirect } from "next/navigation";
 
-import { login, logout, requestPasswordReset, resetPassword, WordPressApiError, WordPressAuthError } from "@/lib/wordpress";
+import {
+  login,
+  logout,
+  requestPasswordReset,
+  requestSignup,
+  resetPassword,
+  verifySignup,
+  WordPressApiError,
+  WordPressAuthError,
+} from "@/lib/wordpress";
 
 type LoginActionState = {
   error?: string;
@@ -102,4 +111,80 @@ async function resetPasswordAction(
   redirect("/login?changed=password");
 }
 
-export { loginAction, logoutAction, forgotPasswordAction, resetPasswordAction };
+type SignupActionState = { sent?: boolean; error?: string };
+
+/**
+ * "Create an account": asks for a confirmation link. Says the same whether or
+ * not the address already has an account; the plugin tells that person by email.
+ */
+async function signupAction(
+  _prevState: SignupActionState,
+  formData: FormData
+): Promise<SignupActionState> {
+  const email = String(formData.get("email") ?? "").trim();
+
+  if (!email) {
+    return { error: "Enter your email address." };
+  }
+
+  try {
+    await requestSignup({
+      email,
+      name: String(formData.get("name") ?? "").trim(),
+      plan: String(formData.get("plan") ?? ""),
+      website: String(formData.get("website") ?? ""),
+    });
+  } catch (error) {
+    if (error instanceof WordPressApiError) {
+      if (error.code === "pcle_signup_closed") {
+        return { error: "Sign-up is not open. Ask your programme administrator for an invitation." };
+      }
+      if (error.code === "pcle_signup_email_invalid") {
+        return { error: "That does not look like an email address." };
+      }
+      if (error.code === "pcle_signup_throttled") {
+        return { error: "Too many sign-up attempts from here. Try again in an hour." };
+      }
+    }
+
+    return { error: "We could not send that right now. Please try again later." };
+  }
+
+  return { sent: true };
+}
+
+type VerifyActionState = { error?: string; exists?: boolean };
+
+/**
+ * The button on the emailed link's page: makes the account, then sends the
+ * person to choose a password. A button and not the page load, because mail
+ * scanners open links and would spend the key before the person did.
+ */
+async function verifyEmailAction(
+  _prevState: VerifyActionState,
+  formData: FormData
+): Promise<VerifyActionState> {
+  let result: { login: string; key: string };
+
+  try {
+    result = await verifySignup(String(formData.get("key") ?? ""));
+  } catch (error) {
+    if (error instanceof WordPressApiError) {
+      if (error.code === "pcle_signup_exists") {
+        return { exists: true, error: "This address already has an account." };
+      }
+      if (error.code === "pcle_signup_link_invalid") {
+        return { error: "This link has expired or was already used. Start again to get a new one." };
+      }
+      if (error.code === "pcle_signup_closed") {
+        return { error: "Sign-up is not open. Ask your programme administrator for an invitation." };
+      }
+    }
+
+    return { error: "We could not confirm that right now. Please try again." };
+  }
+
+  redirect(`/reset-password?login=${encodeURIComponent(result.login)}&key=${encodeURIComponent(result.key)}`);
+}
+
+export { loginAction, logoutAction, forgotPasswordAction, resetPasswordAction, signupAction, verifyEmailAction };
