@@ -83,15 +83,18 @@ function pcle_greeting_name( $user ) {
  * ========================================================================= */
 
 /**
- * Replaces WordPress's "Login Details" email for learners with one that sends
- * them to the app. Other roles keep WordPress's own.
+ * Replaces WordPress's "Login Details" email for learners and instructors with
+ * one that sends them to the app. Administrators keep WordPress's own: they
+ * work in WordPress and have no reason to use the app to set a password.
  *
  * @param array   $email Email parts: to, subject, message, headers.
  * @param WP_User $user  New user.
  * @return array
  */
 function pcle_new_learner_email( $email, $user ) {
-	if ( ! in_array( 'pcle_student', (array) $user->roles, true ) ) {
+	$is_instructor = in_array( 'pcle_instructor', (array) $user->roles, true );
+
+	if ( ! $is_instructor && ! in_array( 'pcle_student', (array) $user->roles, true ) ) {
 		return $email;
 	}
 
@@ -109,7 +112,9 @@ function pcle_new_learner_email( $email, $user ) {
 		array(
 			'' === $name ? __( 'Hello,', 'platform-cle' ) : sprintf( /* translators: %s: name */ __( 'Hello %s,', 'platform-cle' ), $name ),
 			'',
-			__( 'An account has been made for you on the Pen & Sword Armory, where your training is.', 'platform-cle' ),
+			$is_instructor
+				? __( 'An instructor account has been made for you on the Pen & Sword Armory, where you build and run the training.', 'platform-cle' )
+				: __( 'An account has been made for you on the Pen & Sword Armory, where your training is.', 'platform-cle' ),
 			'',
 			__( 'Choose your password here:', 'platform-cle' ),
 			$link,

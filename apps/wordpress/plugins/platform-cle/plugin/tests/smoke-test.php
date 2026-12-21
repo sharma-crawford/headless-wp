@@ -5020,6 +5020,35 @@ remove_filter( 'pre_http_request', $fake, 10 );
 remove_all_actions( 'wp_mail_failed' );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# New-account email points at the Armory' );
+/* ------------------------------------------------------------------ */
+
+$na_make = function ( $role ) use ( &$created_users ) {
+	$uid = wp_insert_user(
+		array(
+			'user_login' => 'na' . wp_generate_password( 6, false, false ),
+			'user_email' => 'test+na' . wp_generate_password( 6, false, false ) . '@example.test',
+			'user_pass'  => wp_generate_password( 20 ),
+			'role'       => $role,
+		)
+	);
+	$created_users[] = $uid;
+	return get_userdata( $uid );
+};
+$na_base = array( 'to' => 'x@example.test', 'subject' => 'Login Details', 'message' => 'core text', 'headers' => '' );
+
+$na_student = pcle_new_learner_email( $na_base, $na_make( 'pcle_student' ) );
+pcle_ok( false !== strpos( $na_student['message'], '/reset-password?' ), 'a student\'s account email links to the Armory' );
+pcle_ok( false !== strpos( $na_student['message'], 'where your training is' ), 'in learner wording' );
+
+$na_instructor = pcle_new_learner_email( $na_base, $na_make( 'pcle_instructor' ) );
+pcle_ok( false !== strpos( $na_instructor['message'], '/reset-password?' ) && false === strpos( $na_instructor['message'], 'wp-login.php' ), 'an instructor\'s account email links to the Armory, not WordPress' );
+pcle_ok( false !== strpos( $na_instructor['message'], 'build and run the training' ), 'in instructor wording' );
+pcle_eq( $na_instructor['subject'], 'Your Pen & Sword Armory account', 'with the Armory subject' );
+
+pcle_eq( pcle_new_learner_email( $na_base, $na_make( 'administrator' ) ), $na_base, 'an administrator keeps WordPress\'s own email' );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();
