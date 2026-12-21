@@ -6,6 +6,7 @@ import type { ColourSettings, Swatch } from "@/lib/colours";
 import type {
   AuthoringProgram,
   Billing,
+  BillingCheck,
   BillingSettings,
   CertificateResult,
   SearchResponse,
@@ -394,6 +395,18 @@ async function cancelSubscription(): Promise<Billing> {
 
 async function getBillingSettings(): Promise<BillingSettings> {
   return wordpressFetch("/platform-cle/v1/billing/settings", { auth: true }) as Promise<BillingSettings>;
+}
+
+/** Asks PayPal, for real, whether the credentials, plans and webhook work. */
+async function testBilling(): Promise<BillingCheck[]> {
+  const result = (await wordpressFetch("/platform-cle/v1/billing/test", {
+    auth: true,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  })) as { checks: BillingCheck[] };
+
+  return result.checks;
 }
 
 async function setBillingGrace(graceDays: number): Promise<BillingSettings> {
@@ -961,6 +974,7 @@ export {
   cancelSubscription,
   getBillingSettings,
   setBillingGrace,
+  testBilling,
   getSignupOpen,
   setSignupOpen,
   requestSignup,

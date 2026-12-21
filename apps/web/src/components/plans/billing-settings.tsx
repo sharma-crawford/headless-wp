@@ -3,6 +3,7 @@ import { Input } from "@pcle/ui/components/input";
 
 import { setGraceAction } from "@/app/actions/plans";
 import ActionForm from "@/components/builder/action-form";
+import BillingTest from "@/components/plans/billing-test";
 import type { BillingSettings } from "@/lib/types";
 
 /**
@@ -36,6 +37,8 @@ export default function BillingSettingsCard({ settings }: { settings: BillingSet
           <code className="rounded bg-zinc-100 px-1 py-0.5 text-xs">{settings.webhook_url}</code>
         </p>
       )}
+
+      {settings.configured && <BillingTest />}
 
       <ActionForm action={setGraceAction} className="mt-5 flex flex-wrap items-end gap-3">
         <span className="block">

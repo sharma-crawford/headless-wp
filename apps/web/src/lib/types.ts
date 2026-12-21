@@ -399,6 +399,7 @@ export type {
   ChecklistItem,
   Cohort,
   Billing,
+  BillingCheck,
   BillingSettings,
   CertificateResult,
   SearchResponse,
@@ -556,6 +557,9 @@ type Billing = {
 };
 
 /** What an administrator sees about payments. Never the credentials. */
+/** One answer from asking PayPal whether the setup works. */
+type BillingCheck = { ok: boolean; label: string; detail: string };
+
 type BillingSettings = {
   grace_days: number;
   grace_max: number;
