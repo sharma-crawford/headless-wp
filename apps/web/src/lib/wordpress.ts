@@ -116,45 +116,82 @@ async function wordpressFetch(
     requestHeaders.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${WORDPRESS_API_URL}${path}`, {
-    ...options,
-    headers: requestHeaders,
-    cache: options.cache ?? "no-store",
-  });
+  /*
+   * Reads are tried up to three times. WordPress sits behind the host's bot
+   * protection, which now and then answers a server's request with an HTML
+   * "are you human" page and a 2xx status instead of JSON (in the logs as
+   * "WordPress returned a malformed response"), and a busy host sometimes
+   * answers 502/503/504. Both pass on a second try. Writes are tried once:
+   * repeating one that may have gone through could do it twice.
+   */
+  const method = (options.method ?? "GET").toUpperCase();
+  const attempts = method === "GET" ? 3 : 1;
+  let lastFailure = "no answer";
 
-  if (!response.ok) {
-    /*
-     * A refusal often carries the reason: which quiz is blocking a module,
-     * which required questions were left blank. Reading it here is what lets
-     * an action say something true to the participant instead of "try again".
-     */
-    let body: { code?: string; data?: unknown; message?: string } | null = null;
-
-    try {
-      body = (await response.json()) as { code?: string; data?: unknown; message?: string };
-    } catch {
-      body = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt * attempt));
     }
 
-    throw new WordPressApiError(
-      response.status === 401 || response.status === 403
-        ? "WordPress rejected the request as unauthorized."
-        : `WordPress request to ${path} failed.`,
-      response.status,
-      body?.code,
-      body?.data,
-      typeof body?.message === "string" ? body.message : undefined
-    );
+    let response: Response;
+    try {
+      response = await fetch(`${WORDPRESS_API_URL}${path}`, {
+        ...options,
+        headers: requestHeaders,
+        cache: options.cache ?? "no-store",
+        // Next.js reuses the answer to an identical GET within one page render,
+        // which would hand every retry the same failed answer. A request with its
+        // own signal is not reused, and gives a stuck call an end (20 seconds).
+        signal: options.signal ?? AbortSignal.timeout(20_000),
+      });
+    } catch (error) {
+      lastFailure = `could not connect (${error instanceof Error ? error.message : "unknown"})`;
+      continue;
+    }
+
+    if ([502, 503, 504].includes(response.status) && attempt < attempts) {
+      lastFailure = `status ${response.status}`;
+      continue;
+    }
+
+    if (!response.ok) {
+      /*
+       * A refusal often carries the reason: which quiz is blocking a module,
+       * which required questions were left blank. Reading it here is what lets
+       * an action say something true to the participant instead of "try again".
+       */
+      let body: { code?: string; data?: unknown; message?: string } | null = null;
+
+      try {
+        body = (await response.json()) as { code?: string; data?: unknown; message?: string };
+      } catch {
+        body = null;
+      }
+
+      throw new WordPressApiError(
+        response.status === 401 || response.status === 403
+          ? "WordPress rejected the request as unauthorized."
+          : `WordPress request to ${path} failed.`,
+        response.status,
+        body?.code,
+        body?.data,
+        typeof body?.message === "string" ? body.message : undefined
+      );
+    }
+
+    const text = await response.text();
+
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      // Say what came back (the start of it, never headers or tokens), so the
+      // next one is not a mystery. It is an HTML page, not account data.
+      lastFailure = `status ${response.status}, ${response.headers.get("content-type") ?? "no content type"}, starts: ${text.slice(0, 120).replace(/\s+/g, " ")}`;
+    }
   }
 
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error(`WordPress returned a malformed response for ${path}.`);
-  }
-
-  return data;
+  console.error(`WordPress ${method} ${path} failed after ${attempts} ${attempts === 1 ? "try" : "tries"}: ${lastFailure}`);
+  throw new Error(`WordPress returned a malformed response for ${path}.`);
 }
 
 async function login(username: string, password: string): Promise<void> {
