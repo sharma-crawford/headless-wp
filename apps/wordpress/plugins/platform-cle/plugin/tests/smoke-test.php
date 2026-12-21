@@ -64,6 +64,10 @@ $GLOBALS['pcle_mail'] = array();
 add_filter(
 	'pre_wp_mail',
 	function ( $null, $atts ) {
+		// An earlier filter that already answered (the Resend sender) keeps its answer.
+		if ( null !== $null ) {
+			return $null;
+		}
 		$GLOBALS['pcle_mail'][] = $atts;
 		return true;
 	},
@@ -4950,6 +4954,70 @@ if ( null === $ce_saved ) {
 }
 pcle_unenroll_user( $ce_prog, $student );
 wp_set_current_user( 0 );
+
+/* ------------------------------------------------------------------ */
+pcle_section( '# Email through Resend' );
+/* ------------------------------------------------------------------ */
+/*
+ * Resend is faked: nothing leaves the machine. What matters is what we would
+ * send, what happens when it fails, and that nothing changes when unset.
+ */
+
+$sent  = array();
+$reply = array( 'response' => array( 'code' => 200 ), 'body' => '{"id":"fake"}' );
+$fake  = function ( $pre, $args, $url ) use ( &$sent, &$reply ) {
+	if ( 0 !== strpos( $url, PCLE_RESEND_ENDPOINT ) ) {
+		return $pre;
+	}
+	$sent[] = array( 'args' => $args, 'body' => json_decode( $args['body'], true ) );
+	return $reply;
+};
+add_filter( 'pre_http_request', $fake, 10, 3 );
+
+$mail_on = fn( $c ) => array_merge( $c, array( 'key' => 're_test_key', 'from' => 'The Armory <no-reply@mail.example.test>', 'reply_to' => '' ) );
+
+// Not set up: WordPress sends as it did, and Resend is not called.
+pcle_eq( pcle_mail_config(), null, 'with no key and no sender, Resend is not used' );
+wp_mail( 'a@example.test', 'Subject', 'Body' );
+pcle_eq( count( $sent ), 0, 'and an email does not touch Resend' );
+
+add_filter( 'pcle_mail_config', $mail_on );
+
+pcle_ok( true === wp_mail( 'Pat Example <pat@example.test>', "Hello\r\nBcc: evil@example.test", 'Plain body', array( 'From: Someone <wordpress@platform.example.test>', 'Reply-To: help@example.test' ) ), 'an email sends and reports success' );
+$one = $sent[0]['body'] ?? array();
+pcle_eq( $sent[0]['args']['headers']['Authorization'] ?? '', 'Bearer re_test_key', 'with the key as a bearer token' );
+pcle_eq( $one['from'] ?? '', 'The Armory <no-reply@mail.example.test>', 'always from the verified sender, not the From WordPress chose' );
+pcle_eq( $one['to'] ?? array(), array( 'Pat Example <pat@example.test>' ), 'to the right person, name kept' );
+pcle_ok( false === strpos( $one['subject'] ?? '', "\n" ) && 'Hello Bcc: evil@example.test' === $one['subject'], 'a line break in the subject cannot add a header' );
+pcle_ok( ! isset( $one['bcc'] ), 'and so adds no hidden recipient' );
+pcle_eq( $one['text'] ?? '', 'Plain body', 'plain text goes as text' );
+pcle_eq( $one['reply_to'] ?? array(), array( 'help@example.test' ), 'a Reply-To header is kept' );
+
+wp_mail( 'b@example.test', 'HTML', '<p>Hi</p>', array( 'Content-Type: text/html; charset=UTF-8' ) );
+pcle_eq( end( $sent )['body']['html'] ?? '', '<p>Hi</p>', 'an HTML email goes as html' );
+
+wp_mail( array( 'c@example.test', 'not-an-address' ), 'Two', 'x' );
+pcle_eq( end( $sent )['body']['to'], array( 'c@example.test' ), 'an invalid address is dropped' );
+$before = count( $sent );
+pcle_eq( wp_mail( 'nope', 'None', 'x' ), false, 'with no valid recipient nothing is sent' );
+pcle_eq( count( $sent ), $before, 'and Resend is not called' );
+
+// A refusal is a failure, reported, and not a silent success.
+$failed = array();
+add_action( 'wp_mail_failed', function ( $e ) use ( &$failed ) { $failed[] = $e; } );
+$reply = array( 'response' => array( 'code' => 403 ), 'body' => '{"message":"The domain is not verified."}' );
+pcle_eq( wp_mail( 'd@example.test', 'Refused', 'x' ), false, 'when Resend refuses, wp_mail says it failed' );
+pcle_eq( $failed[0]->get_error_message() ?? '', 'The domain is not verified.', 'with Resend\'s reason' );
+$reply = new WP_Error( 'http_request_failed', 'timeout' );
+pcle_eq( wp_mail( 'e@example.test', 'Down', 'x' ), false, 'when Resend cannot be reached, it fails too' );
+
+// A key but no sender is not enough, so nothing is hijacked.
+remove_filter( 'pcle_mail_config', $mail_on );
+add_filter( 'pcle_mail_config', fn( $c ) => array_merge( $c, array( 'key' => 're_x', 'from' => '' ) ) );
+pcle_eq( pcle_mail_config(), null, 'a key with no sender address leaves email as it was' );
+remove_all_filters( 'pcle_mail_config' );
+remove_filter( 'pre_http_request', $fake, 10 );
+remove_all_actions( 'wp_mail_failed' );
 
 /* ------------------------------------------------------------------ */
 /* Teardown                                                           */
