@@ -9,8 +9,10 @@ import {
   setPersonPlan,
   setBillingGrace,
   setSignupOpen,
+  testBilling,
   updateNode,
 } from "@/lib/wordpress";
+import type { BillingCheck } from "@/lib/types";
 
 type PlanActionState = { error?: string; saved?: boolean };
 
@@ -152,6 +154,17 @@ export async function setSignupOpenAction(
 
   refresh();
   return { saved: true };
+}
+
+type BillingTestState = { error?: string; checks?: BillingCheck[] };
+
+/** An administrator asks PayPal whether this site's payment setup really works. */
+export async function testBillingAction(): Promise<BillingTestState> {
+  try {
+    return { checks: await testBilling() };
+  } catch (error) {
+    return { error: describe(error) };
+  }
 }
 
 /** An administrator sets how many days of access follow a missed payment. */

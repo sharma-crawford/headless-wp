@@ -45,6 +45,10 @@ another plan. Changing plan mid-subscription is not built.
    define( 'PCLE_PAYPAL_MODE',       'sandbox' ); // 'live' only when going live
    ```
 5. Plans → Payments should now say **connected (sandbox)** and webhook **ready**.
+   That only means the settings exist. Press **Test connection**: it asks PayPal and
+   shows each answer: whether the Client ID and Secret are accepted, whether each
+   plan id saved on a plan exists and is ACTIVE, and whether the webhook points at
+   this site. Fix every ✗ before trying a payment.
 6. Paste each PayPal plan id on its Armory plan. The Pricing page shows
    **Subscribe with PayPal** for those.
 
@@ -81,6 +85,17 @@ With a sandbox *buyer* account:
   before taking real money. PayPal requires them for live approval.
 - Whether a subscription should be switchable between plans (upgrade/downgrade).
 - Sales tax / VAT handling, if it applies. PayPal can add tax to a plan.
+
+## If a subscription fails
+
+Press **Test connection** first. It names the cause. The common ones:
+- Credentials refused: the Client ID and Secret are not a pair from the same app's
+  Sandbox (or Live) tab.
+- Plan not found: the plan id was made in a different PayPal account than the app.
+- The page a subscriber sees says "We could not reach PayPal" for most failures,
+  including these. That wording is for subscribers; the test is for you.
+- Sandbox accounts should be in the United States; other countries can fail at
+  PayPal's checkout with a generic error.
 
 ## Known limits
 

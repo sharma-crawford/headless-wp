@@ -117,6 +117,22 @@ function pcle_billing_grace_days() {
  * ========================================================================= */
 
 /**
+ * Where the access token is cached.
+ *
+ * The key includes which credentials the token was made for. Without that, after
+ * the Client ID and Secret were replaced (a new app, a rotated secret) the old
+ * app's token stayed cached for hours and was still used: PayPal then answered
+ * "not found" for the new app's plans, with nothing wrong in the configuration.
+ *
+ * @return string
+ */
+function pcle_paypal_token_key() {
+	$who = defined( 'PCLE_PAYPAL_CLIENT_ID' ) ? PCLE_PAYPAL_CLIENT_ID : '';
+
+	return 'pcle_pp_token_' . pcle_paypal_mode() . '_' . substr( hash( 'sha256', (string) $who ), 0, 12 );
+}
+
+/**
  * An access token, cached until just before it expires.
  *
  * @return string|WP_Error
@@ -126,7 +142,7 @@ function pcle_paypal_token() {
 		return new WP_Error( 'pcle_paypal_unconfigured', __( 'Payments are not set up yet.', 'platform-cle' ), array( 'status' => 503 ) );
 	}
 
-	$cache_key = 'pcle_pp_token_' . pcle_paypal_mode();
+	$cache_key = pcle_paypal_token_key();
 	$cached    = get_transient( $cache_key );
 
 	if ( is_string( $cached ) && '' !== $cached ) {
@@ -200,7 +216,7 @@ function pcle_paypal_request( $method, $path, $body = null, $raw = '' ) {
 	if ( $code >= 400 ) {
 		// A 401 means the cached token went stale; the next call gets a new one.
 		if ( 401 === $code ) {
-			delete_transient( 'pcle_pp_token_' . pcle_paypal_mode() );
+			delete_transient( pcle_paypal_token_key() );
 		}
 
 		return new WP_Error(
@@ -486,6 +502,16 @@ function pcle_register_billing_routes() {
 
 	register_rest_route(
 		'platform-cle/v1',
+		'/billing/test',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => $admin,
+			'callback'            => fn() => rest_ensure_response( array( 'checks' => pcle_paypal_diagnose() ) ),
+		)
+	);
+
+	register_rest_route(
+		'platform-cle/v1',
 		'/billing/settings',
 		array(
 			array(
@@ -508,6 +534,112 @@ function pcle_register_billing_routes() {
 	);
 }
 add_action( 'rest_api_init', 'pcle_register_billing_routes' );
+
+/**
+ * Asks PayPal, for real, whether this site's setup works, and says what is wrong.
+ *
+ * The status line on the Payments screen only says the settings exist. This
+ * makes the calls: the credentials, each plan id saved on a plan here, and the
+ * webhook. Each answer is PayPal's, in plain words. Never returns a credential.
+ *
+ * @return array<int,array{ok:bool,label:string,detail:string}>
+ */
+function pcle_paypal_diagnose() {
+	$out = array();
+	$add = static function ( $ok, $label, $detail ) use ( &$out ) {
+		$out[] = array( 'ok' => (bool) $ok, 'label' => $label, 'detail' => $detail );
+	};
+
+	if ( ! pcle_paypal_configured() ) {
+		$add( false, 'Credentials', 'The PayPal Client ID or Secret is missing from wp-config.php.' );
+
+		return $out;
+	}
+
+	$add( true, 'Mode', pcle_paypal_mode() . ' (' . pcle_paypal_base() . ')' );
+
+	// A fresh token, bypassing the cache, so this tests the credentials as they are now.
+	$response = wp_remote_post(
+		pcle_paypal_base() . '/v1/oauth2/token',
+		array(
+			'timeout' => 20,
+			'headers' => array(
+				'Authorization' => 'Basic ' . base64_encode( PCLE_PAYPAL_CLIENT_ID . ':' . PCLE_PAYPAL_SECRET ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+				'Accept'        => 'application/json',
+			),
+			'body'    => array( 'grant_type' => 'client_credentials' ),
+		)
+	);
+
+	if ( is_wp_error( $response ) ) {
+		$add( false, 'Reaching PayPal', 'This server could not connect: ' . $response->get_error_message() );
+
+		return $out;
+	}
+
+	$body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+	if ( ! is_array( $body ) || empty( $body['access_token'] ) ) {
+		$why = is_array( $body ) ? trim( ( $body['error'] ?? '' ) . ' ' . ( $body['error_description'] ?? '' ) ) : 'no readable answer';
+		$add( false, 'Credentials', 'PayPal refused the Client ID and Secret in wp-config.php (' . ( '' !== $why ? $why : 'HTTP ' . wp_remote_retrieve_response_code( $response ) ) . '). They must be the pair from the app\'s ' . pcle_paypal_mode() . ' tab.' );
+
+		return $out;
+	}
+
+	// Use this fresh token from here on, replacing anything stale.
+	set_transient( pcle_paypal_token_key(), (string) $body['access_token'], max( 60, (int) ( $body['expires_in'] ?? 300 ) - 60 ) );
+	$add( true, 'Credentials', 'PayPal accepted the Client ID and Secret.' );
+
+	$any = false;
+
+	foreach ( pcle_get_plans() as $plan ) {
+		$paypal_id = (string) ( $plan['paypal_plan_id'] ?? '' );
+
+		if ( '' === $paypal_id ) {
+			continue;
+		}
+
+		$any  = true;
+		$name = 'Plan "' . $plan['name'] . '"';
+		$got  = pcle_paypal_request( 'GET', '/v1/billing/plans/' . rawurlencode( $paypal_id ) );
+
+		if ( is_wp_error( $got ) ) {
+			$data = $got->get_error_data();
+			$name_from_paypal = is_array( $data ) && ! empty( $data['paypal'] ) ? (string) $data['paypal'] : '';
+			$add(
+				false,
+				$name,
+				'RESOURCE_NOT_FOUND' === $name_from_paypal
+					? 'PayPal has no plan ' . $paypal_id . ' under this app. It was probably made in a different PayPal account than the app, or the id has a typo.'
+					: 'PayPal did not accept the request' . ( '' !== $name_from_paypal ? ' (' . $name_from_paypal . ')' : '' ) . '.'
+			);
+			continue;
+		}
+
+		$status = (string) ( $got['status'] ?? '' );
+		$add( 'ACTIVE' === $status, $name, 'ACTIVE' === $status ? 'Found at PayPal and active.' : 'Found at PayPal but its status is ' . ( '' !== $status ? $status : 'unknown' ) . '; it must be ACTIVE.' );
+	}
+
+	if ( ! $any ) {
+		$add( false, 'Plans', 'No plan here has a PayPal plan id yet, so nothing can be bought online.' );
+	}
+
+	if ( pcle_paypal_webhook_ready() ) {
+		$hook = pcle_paypal_request( 'GET', '/v1/notifications/webhooks/' . rawurlencode( (string) PCLE_PAYPAL_WEBHOOK_ID ) );
+
+		if ( is_wp_error( $hook ) ) {
+			$add( false, 'Webhook', 'PayPal has no webhook with the id in wp-config.php under this app. Check PCLE_PAYPAL_WEBHOOK_ID.' );
+		} elseif ( untrailingslashit( (string) ( $hook['url'] ?? '' ) ) !== untrailingslashit( rest_url( 'platform-cle/v1/billing/webhook' ) ) ) {
+			$add( false, 'Webhook', 'The webhook exists, but PayPal will call ' . ( $hook['url'] ?? 'another address' ) . ', not this site\'s address.' );
+		} else {
+			$add( true, 'Webhook', 'Found at PayPal, and it points at this site.' );
+		}
+	} else {
+		$add( false, 'Webhook', 'No webhook id in wp-config.php, so renewals and cancellations will not be seen.' );
+	}
+
+	return $out;
+}
 
 /**
  * What an administrator needs to see about payments.

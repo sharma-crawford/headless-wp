@@ -5049,6 +5049,99 @@ pcle_eq( $na_instructor['subject'], 'Your Pen & Sword Armory account', 'with the
 pcle_eq( pcle_new_learner_email( $na_base, $na_make( 'administrator' ) ), $na_base, 'an administrator keeps WordPress\'s own email' );
 
 /* ------------------------------------------------------------------ */
+pcle_section( '# PayPal connection test' );
+/* ------------------------------------------------------------------ */
+/*
+ * PayPal is faked. The test must say what is wrong, in PayPal's own terms,
+ * and a changed Client ID must not reuse the old app's cached token.
+ */
+
+pcle_ok( pcle_paypal_token_key() !== '', 'the token is cached under a key' );
+$key_before = pcle_paypal_token_key();
+
+if ( ! defined( 'PCLE_PAYPAL_CLIENT_ID' ) ) {
+	define( 'PCLE_PAYPAL_CLIENT_ID', 'client-one' );
+	define( 'PCLE_PAYPAL_SECRET', 'secret-one' );
+	define( 'PCLE_PAYPAL_WEBHOOK_ID', 'WH-ONE' );
+}
+$key_one = pcle_paypal_token_key();
+pcle_ok( 0 === strpos( $key_one, 'pcle_pp_token_sandbox_' ), 'the cache key names the mode and the credentials' );
+
+$bt_plans = get_option( PCLE_PLANS_OPTION, null );
+update_option(
+	PCLE_PLANS_OPTION,
+	array(
+		array( 'id' => 'bt-ok', 'name' => 'BT Good', 'rank' => 95, 'price' => '', 'description' => '', 'features' => array(), 'paypal_plan_id' => 'P-GOODGOOD1' ),
+		array( 'id' => 'bt-bad', 'name' => 'BT Missing', 'rank' => 96, 'price' => '', 'description' => '', 'features' => array(), 'paypal_plan_id' => 'P-MISSING01' ),
+	)
+);
+
+$bt_mode  = 'ok';
+$bt_fake  = function ( $pre, $args, $url ) use ( &$bt_mode ) {
+	if ( false === strpos( $url, 'api-m.sandbox.paypal.com' ) ) {
+		return $pre;
+	}
+	$json = fn( $code, $data ) => array( 'response' => array( 'code' => $code ), 'body' => wp_json_encode( $data ) );
+
+	if ( 'unreachable' === $bt_mode ) {
+		return new WP_Error( 'http_request_failed', 'cURL error 28: timed out' );
+	}
+	if ( false !== strpos( $url, '/oauth2/token' ) ) {
+		return 'badkeys' === $bt_mode ? $json( 401, array( 'error' => 'invalid_client', 'error_description' => 'Client Authentication failed' ) ) : $json( 200, array( 'access_token' => 'tok-' . $bt_mode, 'expires_in' => 3600 ) );
+	}
+	if ( false !== strpos( $url, '/billing/plans/P-GOODGOOD1' ) ) {
+		return $json( 200, array( 'status' => 'ACTIVE' ) );
+	}
+	if ( false !== strpos( $url, '/billing/plans/' ) ) {
+		return $json( 404, array( 'name' => 'RESOURCE_NOT_FOUND' ) );
+	}
+	if ( false !== strpos( $url, '/notifications/webhooks/' ) ) {
+		return $json( 200, array( 'id' => 'WH-ONE', 'url' => rest_url( 'platform-cle/v1/billing/webhook' ) ) );
+	}
+	return $json( 404, array() );
+};
+add_filter( 'pre_http_request', $bt_fake, 10, 3 );
+
+$bt_find = fn( $checks, $label ) => current( array_filter( $checks, fn( $c ) => $c['label'] === $label ) ) ?: array( 'ok' => null, 'detail' => '' );
+
+$bt = pcle_paypal_diagnose();
+pcle_eq( $bt_find( $bt, 'Credentials' )['ok'], true, 'working credentials are reported as accepted' );
+pcle_eq( $bt_find( $bt, 'Plan "BT Good"' )['ok'], true, 'a plan PayPal has and that is active passes' );
+$bt_missing = $bt_find( $bt, 'Plan "BT Missing"' );
+pcle_eq( $bt_missing['ok'], false, 'a plan PayPal does not know fails' );
+pcle_ok( false !== strpos( $bt_missing['detail'], 'different PayPal account' ), 'with the likely reason in plain words' );
+pcle_eq( $bt_find( $bt, 'Webhook' )['ok'], true, 'a webhook pointing at this site passes' );
+pcle_ok( false === strpos( wp_json_encode( $bt ), 'secret-one' ), 'and no credential appears in the answer' );
+
+// A stale token from before is replaced by a fresh one.
+set_transient( pcle_paypal_token_key(), 'stale-old-app-token', 600 );
+pcle_paypal_diagnose();
+pcle_eq( get_transient( pcle_paypal_token_key() ), 'tok-ok', 'the test replaces a stale cached token' );
+
+$bt_mode = 'badkeys';
+$bt      = pcle_paypal_diagnose();
+pcle_eq( $bt_find( $bt, 'Credentials' )['ok'], false, 'refused credentials are reported' );
+pcle_ok( false !== strpos( $bt_find( $bt, 'Credentials' )['detail'], 'invalid_client' ), 'with PayPal\'s own reason' );
+pcle_eq( count( array_filter( $bt, fn( $c ) => 0 === strpos( $c['label'], 'Plan' ) ) ), 0, 'and does not go on to ask about plans' );
+
+$bt_mode = 'unreachable';
+$bt      = pcle_paypal_diagnose();
+pcle_eq( $bt_find( $bt, 'Reaching PayPal' )['ok'], false, 'a server that cannot connect says so' );
+pcle_ok( false !== strpos( $bt_find( $bt, 'Reaching PayPal' )['detail'], 'timed out' ), 'with the connection error' );
+
+$bt_mode = 'ok';
+pcle_eq( pcle_authoring_call( $student, 'POST', '/platform-cle/v1/billing/test', array() )->get_status(), 403, 'a participant cannot run it' );
+pcle_eq( pcle_authoring_call( $admin, 'POST', '/platform-cle/v1/billing/test', array() )->get_status(), 200, 'an administrator can' );
+
+remove_filter( 'pre_http_request', $bt_fake, 10 );
+delete_transient( pcle_paypal_token_key() );
+if ( null === $bt_plans ) {
+	delete_option( PCLE_PLANS_OPTION );
+} else {
+	update_option( PCLE_PLANS_OPTION, $bt_plans );
+}
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();
