@@ -62,7 +62,7 @@ test.describe("Signing in", () => {
 });
 
 test.describe("Screens nobody has signed in for", () => {
-  for (const path of ["/my-training", "/reports", "/builder"]) {
+  for (const path of ["/my-training", "/manage/reports", "/manage/builder"]) {
     test(`${path} sends an anonymous visitor to the form`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);

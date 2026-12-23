@@ -21,7 +21,7 @@ export default function StudioCard({ program }: { program: AuthoringProgram }) {
 
   return (
     <Link
-      href={`/builder/programs/${program.id}`}
+      href={`/manage/builder/programs/${program.id}`}
       className="group flex h-full flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_8px_24px_-8px_rgb(15_23_42/0.18)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <div className="relative">

@@ -15,7 +15,7 @@ test.describe("Building a curriculum", () => {
 
   test("an instructor sees what they may build", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/builder");
+    await page.goto("/manage/builder");
 
     await expect(page.getByRole("heading", { name: "Your programmes" })).toBeVisible();
     await expect(page.getByRole("link", { name: programme.title })).toBeVisible();
@@ -28,7 +28,7 @@ test.describe("Building a curriculum", () => {
     );
 
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await expect(
       page.getByRole("heading", { name: programme.title })
@@ -41,7 +41,7 @@ test.describe("Building a curriculum", () => {
 
   test("a participant is refused the builder", async ({ page }) => {
     await signIn(page, people.participant);
-    await page.goto("/builder");
+    await page.goto("/manage/builder");
 
     /*
      * The route is guarded server-side regardless of what the header offers,
@@ -72,7 +72,7 @@ test.describe("Adding to a programme", () => {
 
   test("adding a unit puts it in the tree", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await page.getByRole("button", { name: "Add unit" }).click();
 
@@ -97,7 +97,7 @@ test.describe("Previewing as a participant", () => {
 
   test("the editor offers it, and it says what it is", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await page.getByRole("button", { name: "Preview as participant" }).click();
 
@@ -143,7 +143,7 @@ test.describe("Previewing as a participant", () => {
 
     await page.getByRole("link", { name: /Leave preview/ }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/builder/programs/${programme.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/manage/builder/programs/${programme.id}$`));
   });
 
   test("a programme still in draft can be previewed", async ({ page }) => {
@@ -153,7 +153,7 @@ test.describe("Previewing as a participant", () => {
 
     try {
       await signIn(page, people.instructor);
-      await page.goto(`/builder/programs/${draft.id}`);
+      await page.goto(`/manage/builder/programs/${draft.id}`);
       await page.getByRole("button", { name: "Preview as participant" }).click();
 
       await expect(page).toHaveURL(new RegExp(`/programs/${draft.id}\\?preview=1$`));
@@ -194,7 +194,7 @@ test.describe("Reordering by dragging", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     const grip = page.getByRole("button", { name: "Drag to reorder E2E Unit A" });
     const c = page.getByRole("button", { name: "Drag to reorder E2E Unit C" });
@@ -224,7 +224,7 @@ test.describe("Reordering by dragging", () => {
 
   test("the keyboard can do it too", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     const grip = page.getByRole("button", { name: "Drag to reorder E2E Unit C" });
     await grip.focus();
@@ -253,7 +253,7 @@ test.describe("Reordering by dragging", () => {
     const only = await wordpress.createNode("pcle_module", "E2E Only Module", units[0].id);
 
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
     await page.getByRole("button", { name: "Expand E2E Unit A" }).click();
 
     await expect(page.getByText(only.title)).toBeVisible();
@@ -325,7 +325,7 @@ test.describe("Attaching a file by dropping it on the body", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     await dropOnBody(page, [{ name: "diagram.png", type: "image/png", base64: PNG }]);
 
@@ -336,7 +336,7 @@ test.describe("Attaching a file by dropping it on the body", () => {
 
   test("several files go in one after another", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     await dropOnBody(page, [
       { name: "first.png", type: "image/png", base64: PNG },
@@ -350,7 +350,7 @@ test.describe("Attaching a file by dropping it on the body", () => {
 
   test("a song over 4 MB goes straight to WordPress and is attached whole", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     /*
      * A real (silent) MP3 of about 5 MB, built in the page rather than kept in
@@ -385,7 +385,7 @@ test.describe("Attaching a file by dropping it on the body", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
     const before = await page.locator("#node-body").inputValue();
 
     await dropOnBody(page, [
@@ -469,7 +469,7 @@ test.describe("Attaching an image by pasting it", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
     await page.locator("#node-body").fill("Before.\n\nAfter.");
     await page.locator("#node-body").evaluate((textarea: HTMLTextAreaElement) => {
       textarea.setSelectionRange(9, 9);
@@ -487,7 +487,7 @@ test.describe("Attaching an image by pasting it", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     // What copying from Word looks like: the words, and an image of them.
     await pasteIntoBody(page, { image: true, text: "From Word" });
@@ -516,7 +516,7 @@ test.describe("Backing up a programme", () => {
   test("a backup downloads, and restores as a new draft", async ({ page }) => {
     await signIn(page, people.instructor);
     // On the programme's Details tab.
-    await page.goto(`/builder/programs/${programme.id}?tab=details`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=details`);
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
@@ -527,7 +527,7 @@ test.describe("Backing up a programme", () => {
     expect(download.suggestedFilename()).toMatch(/-backup-\d{4}-\d{2}-\d{2}\.json$/);
     const file = await download.path();
 
-    await page.goto("/builder");
+    await page.goto("/manage/builder");
     await page.getByText("Restore from a backup").click();
     await page.getByLabel("Backup file").setInputFiles(file);
     await page.getByRole("button", { name: "Restore as a new programme" }).click();
@@ -536,7 +536,7 @@ test.describe("Backing up a programme", () => {
      * A new programme, not the one the backup came from: the restore opens
      * it, and its id is not the original's.
      */
-    await expect(page).toHaveURL(/\/builder\/programs\/\d+$/);
+    await expect(page).toHaveURL(/\/manage\/builder\/programs\/\d+$/);
     restoredId = Number(page.url().split("/").pop());
     expect(restoredId).not.toBe(programme.id);
 
@@ -546,7 +546,7 @@ test.describe("Backing up a programme", () => {
 
   test("a file that is not a backup is refused, and says so", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/builder");
+    await page.goto("/manage/builder");
     await page.getByText("Restore from a backup").click();
     await page.getByLabel("Backup file").setInputFiles({
       name: "notes.json",
@@ -557,7 +557,7 @@ test.describe("Backing up a programme", () => {
 
     // By text: Next's route announcer is an alert too.
     await expect(page.getByText(/not a programme backup/)).toBeVisible();
-    await expect(page).toHaveURL(/\/builder$/);
+    await expect(page).toHaveURL(/\/manage\/builder$/);
   });
 });
 
@@ -576,7 +576,7 @@ test.describe("Choosing a course room's look", () => {
 
   test("an author picks a room theme and it is still there on reload", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}?tab=details`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=details`);
 
     await page.getByLabel("Room theme").selectOption("infernal");
     await page.getByRole("button", { name: "Save room" }).click();
@@ -728,7 +728,7 @@ test.describe("Learners marking their own progress", () => {
 
     // The author opens it in the builder.
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}?tab=details`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=details`);
     await page.getByLabel("Learners mark their own modules complete").check();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.reload();
@@ -770,13 +770,13 @@ test.describe("The visual body editor", () => {
   /** What the plain-text field holds after a fresh load: what was stored. */
   async function storedText(page: import("@playwright/test").Page) {
     await page.evaluate(() => localStorage.setItem("pcle.bodyEditor", "plain"));
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
     return page.locator("textarea#node-body").inputValue();
   }
 
   test("shows the body as it will read, not as syntax", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     const editor = page.locator("#node-body");
     await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -791,7 +791,7 @@ test.describe("The visual body editor", () => {
 
   test("saving without a change leaves the stored text exactly as it was", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
     await expect(page.locator("#node-body")).toHaveAttribute("contenteditable", "true");
 
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -802,7 +802,7 @@ test.describe("The visual body editor", () => {
 
   test("what is typed is saved in the authored syntax", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     const editor = page.locator("#node-body");
     await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -829,7 +829,7 @@ test.describe("The visual body editor", () => {
 
   test("the toolbar formats the selection", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     const editor = page.locator("#node-body");
     await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -848,7 +848,7 @@ test.describe("The visual body editor", () => {
 
   test("an attached file appears as a block in the body and is saved as its marker", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
 
     const editor = page.locator("#node-body");
     await expect(editor).toHaveAttribute("contenteditable", "true");
@@ -877,7 +877,7 @@ test.describe("The visual body editor", () => {
 
   test("can be switched to plain text and back, carrying the text", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/nodes/${lesson.id}`);
+    await page.goto(`/manage/builder/nodes/${lesson.id}`);
     await expect(page.locator("#node-body")).toHaveAttribute("contenteditable", "true");
 
     await page.getByRole("button", { name: "Edit as plain text" }).click();

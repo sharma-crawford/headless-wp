@@ -83,7 +83,7 @@ function describe(error: unknown): string {
  * trying to name every page it touched.
  */
 function refresh() {
-  revalidatePath("/builder", "layout");
+  revalidatePath("/manage/builder", "layout");
 }
 
 async function createNodeAction(
@@ -858,7 +858,7 @@ async function restoreProgramAction(
   refresh();
 
   // Outside the try: redirect() works by throwing, and must not be caught.
-  redirect(`/builder/programs/${restored.id}`);
+  redirect(`/manage/builder/programs/${restored.id}`);
 }
 
 export {

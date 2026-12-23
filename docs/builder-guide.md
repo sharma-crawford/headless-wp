@@ -7,7 +7,7 @@ See also [armory-sitemap.md](armory-sitemap.md) for the plan.
 
 ## The short version
 
-- The **builder** (`/builder` in the app) is where courses are created and edited:
+- The **builder** (`/manage/builder` in the app) is where courses are created and edited:
   titles, lessons, images, quizzes, access, catalogue listing, enrollment.
 - It writes to **WordPress**. Everything else (My Training, progress, reports,
   enrollment, plans, catalogue, the course rooms) reads from the same records.

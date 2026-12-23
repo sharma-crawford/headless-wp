@@ -39,7 +39,7 @@ import { getMe, getPlans, getProgramTree } from "@/lib/wordpress";
 export default async function BuilderProgramPage({
   params,
   searchParams,
-}: PageProps<"/builder/programs/[id]">) {
+}: PageProps<"/manage/builder/programs/[id]">) {
   if (!(await isAuthenticated())) {
     redirect("/login");
   }
@@ -83,10 +83,10 @@ export default async function BuilderProgramPage({
   const title = decodeEntities(tree.title);
 
   return (
-    <PageShell code="P10" wide>
+    <PageShell code="P10" manage="/manage/builder" wide>
       <Breadcrumbs
         trail={[
-          { label: "Build", href: "/builder" },
+          { label: "Build", href: "/manage/builder" },
           { label: tree.title },
         ]}
       />
@@ -153,7 +153,7 @@ export default async function BuilderProgramPage({
             variant="outline"
             className="h-10"
             nativeButton={false}
-            render={<Link href={`/reports/${tree.id}`} />}
+            render={<Link href={`/manage/reports/${tree.id}`} />}
           >
             Cohort report
           </Button>
@@ -270,7 +270,7 @@ export default async function BuilderProgramPage({
                 <Button
                   variant="outline"
                   nativeButton={false}
-                  render={<a href={`/builder/programs/${tree.id}/backup`} download />}
+                  render={<a href={`/manage/builder/programs/${tree.id}/backup`} download />}
                 >
                   Download backup
                 </Button>
@@ -329,7 +329,7 @@ function TabLink({
 
   return (
     <Link
-      href={tab === "curriculum" ? `/builder/programs/${id}` : `/builder/programs/${id}?tab=${tab}`}
+      href={tab === "curriculum" ? `/manage/builder/programs/${id}` : `/manage/builder/programs/${id}?tab=${tab}`}
       aria-current={on ? "page" : undefined}
       className={
         on
@@ -407,7 +407,7 @@ function Checklist({ items }: { programmeId: number; items: ChecklistItem[] }) {
 
       <ul className="mt-4 space-y-2.5 text-sm">
         {items.map((item) => {
-          const href = item.node_id ? `/builder/nodes/${item.node_id}` : fixHref[item.key];
+          const href = item.node_id ? `/manage/builder/nodes/${item.node_id}` : fixHref[item.key];
 
           return (
             <li key={item.key} className="flex gap-2">
@@ -853,7 +853,7 @@ function ProgrammeAccess({
           </Button>
           {plans.length === 0 && (
             <span className="text-xs text-zinc-500">
-              No plans exist yet. <Link href="/plans" className="underline">Create them on Plans.</Link>
+              No plans exist yet. <Link href="/manage/billing" className="underline">Create them on Billing.</Link>
             </span>
           )}
         </span>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@pcle/ui/lib/utils";
 
 import ArmoryNav from "@/components/armory/armory-nav";
+import ManageNav from "@/components/manage-nav";
 import { PageCode } from "@/components/screen-code";
 import { isAuthenticated } from "@/lib/auth";
 import { armoryAccount } from "@/lib/navigation";
@@ -25,6 +26,7 @@ export default async function PageShell({
   code,
   wide = false,
   hero,
+  manage,
 }: {
   children: ReactNode;
   /**
@@ -41,6 +43,8 @@ export default async function PageShell({
   wide?: boolean;
   /** A full-width band under the header (a place's hero), before the content column. */
   hero?: ReactNode;
+  /** For a Manage page: the sidebar entry it belongs to, e.g. "/manage/people". */
+  manage?: string;
 }) {
   /*
    * Signed out, the only screens that render a shell are the public ones
@@ -61,15 +65,22 @@ export default async function PageShell({
       <ArmoryNav signedIn={signedIn} account={account} />
       {hero}
 
-      <main
-        className={cn(
-          "mx-auto w-full px-4 sm:px-6",
-          hero ? "pt-8 pb-12 sm:pt-10 sm:pb-14" : "py-10 sm:py-12",
-          wide ? "max-w-6xl" : "max-w-3xl"
-        )}
-      >
-        {children}
-      </main>
+      {manage ? (
+        <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[11rem_minmax(0,1fr)]">
+          <ManageNav current={manage} />
+          <main className={cn("mx-auto w-full min-w-0", wide ? "max-w-6xl" : "max-w-3xl")}>{children}</main>
+        </div>
+      ) : (
+        <main
+          className={cn(
+            "mx-auto w-full px-4 sm:px-6",
+            hero ? "pt-8 pb-12 sm:pt-10 sm:pb-14" : "py-10 sm:py-12",
+            wide ? "max-w-6xl" : "max-w-3xl"
+          )}
+        >
+          {children}
+        </main>
+      )}
 
       <PageCode code={code} />
     </div>

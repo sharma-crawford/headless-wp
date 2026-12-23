@@ -13,33 +13,45 @@ test.describe("What each role is offered", () => {
 
     const menu = await openAccountMenu(page);
     await expect(menu.getByRole("menuitem", { name: "My Training" })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "Build" })).toHaveCount(0);
-    await expect(menu.getByRole("menuitem", { name: "Reports" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Manage" })).toHaveCount(0);
   });
 
-  test("an instructor is offered the builder and reports", async ({ page }) => {
+  test("an instructor is offered Manage, without the business pages", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/reports");
+    await page.goto("/manage/reports");
 
     const menu = await openAccountMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "Build" })).toBeVisible();
-    await expect(menu.getByRole("menuitem", { name: "Reports" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Manage" })).toBeVisible();
+    await page.keyboard.press("Escape");
 
-    /*
-     * Administration is WordPress, and teaching does not grant it. The
-     * header and the menu render one list, so this also asserts they agree.
-     */
-    await expect(
-      menu.getByRole("menuitem", { name: "Administration" })
-    ).toHaveCount(0);
+    const sidebar = page.getByRole("navigation", { name: "Manage" });
+    await expect(sidebar.getByRole("link", { name: "Build" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    for (const name of ["Billing", "Settings", "Subscribers"]) {
+      await expect(sidebar.getByRole("link", { name })).toHaveCount(0);
+    }
+    /* Administration is WordPress, and teaching does not grant it. */
+    await expect(sidebar.getByRole("link", { name: /Administration/ })).toHaveCount(0);
   });
 
-  test("an administrator is offered WordPress too", async ({ page }) => {
+  test("an administrator is offered the business pages and WordPress too", async ({ page }) => {
     await signIn(page, people.administrator);
-    await page.goto("/reports");
+    await page.goto("/manage/reports");
 
-    const menu = await openAccountMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "Administration" })).toBeVisible();
+    const sidebar = page.getByRole("navigation", { name: "Manage" });
+    for (const name of ["Billing", "Settings", "Subscribers", /Administration/]) {
+      await expect(sidebar.getByRole("link", { name })).toBeVisible();
+    }
+  });
+
+  test("the old addresses still arrive", async ({ page }) => {
+    await signIn(page, people.administrator);
+    await expect(page).toHaveURL(/\/$/);
+
+    for (const [from, to] of [["/people", "/manage/people"], ["/plans", "/manage/billing"], ["/reports/subscribers", "/manage/reports/subscribers"]]) {
+      await page.goto(from);
+      await expect(page).toHaveURL(new RegExp(`${to}$`));
+    }
   });
 });
 
@@ -51,7 +63,7 @@ test.describe("The three views of one programme", () => {
     const programme = await wordpress.firstProgramme();
 
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     /*
      * The same programme has three screens, and until they were linked an
@@ -59,10 +71,10 @@ test.describe("The three views of one programme", () => {
      * programme again by name.
      */
     await page.getByRole("button", { name: "Open in builder" }).click();
-    await expect(page).toHaveURL(new RegExp(`/builder/programs/${programme.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/manage/builder/programs/${programme.id}$`));
 
     await page.getByRole("button", { name: "Cohort report" }).click();
-    await expect(page).toHaveURL(new RegExp(`/reports/${programme.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/manage/reports/${programme.id}$`));
   });
 
   test("the cohort report reaches the participant's view", async ({ page }) => {
@@ -70,7 +82,7 @@ test.describe("The three views of one programme", () => {
     const programme = await wordpress.firstProgramme();
 
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     await page.getByRole("button", { name: "View as participant" }).click();
     await expect(page).toHaveURL(new RegExp(`/programs/${programme.id}$`));

@@ -48,7 +48,7 @@ export default async function BuilderPage() {
   );
 
   return (
-    <PageShell code="P9" wide>
+    <PageShell code="P9" manage="/manage/builder" wide>
       <PageHeading
         eyebrow="Build"
         title="Your programmes"

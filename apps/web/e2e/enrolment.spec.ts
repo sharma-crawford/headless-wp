@@ -29,7 +29,7 @@ test.describe("Managing a cohort", () => {
     page,
   }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     await page.getByLabel("Add participants").fill(participantEmail);
     /*
@@ -45,7 +45,7 @@ test.describe("Managing a cohort", () => {
 
   test("every address is accounted for by name", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     await page
       .getByLabel("Add participants")
@@ -65,7 +65,7 @@ test.describe("Managing a cohort", () => {
     await wordpress.enrol(programme.id, participantEmail);
 
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     await page.getByLabel("Add participants").fill(participantEmail);
     await page.getByRole("button", { name: "Enrol", exact: true }).click();
@@ -80,7 +80,7 @@ test.describe("Managing a cohort", () => {
     await wordpress.enrol(programme.id, participantEmail);
 
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
     await expect(page.getByRole("table")).toContainText(participantEmail);
 
     /*

@@ -11,6 +11,8 @@ type Path = {
   external?: boolean;
   /** Offered for teaching or administering, not to every participant. */
   staff?: boolean;
+  /** Which heading it sits under in the Manage sidebar. */
+  group?: "People" | "Content" | "Reports" | "Business";
 };
 
 /**
@@ -64,29 +66,33 @@ async function pathsFor(): Promise<Path[]> {
   if (author) {
     paths.push(
       {
-        href: "/builder",
+        href: "/manage/builder",
         staff: true,
+        group: "Content",
         label: "Build",
         description:
           "Write and organise programmes, units, modules and quizzes.",
       },
       {
-        href: "/reports",
+        href: "/manage/reports",
         staff: true,
+        group: "Reports",
         label: "Reports",
         description:
           "Who is enrolled, what they have completed, and what is outstanding.",
       },
       {
-        href: "/people",
+        href: "/manage/people",
         staff: true,
+        group: "People",
         label: "People",
         description:
           "Who has an account and what they may do. Changing a role takes an administrator.",
       },
       {
-        href: "/colours",
+        href: "/manage/colours",
         staff: true,
+        group: "Content",
         label: "Colours",
         description:
           "Colour programmes, and choose the colours every badge is drawn in. The badges are an administrator's.",
@@ -94,14 +100,31 @@ async function pathsFor(): Promise<Path[]> {
     );
   }
 
-  // What the plans are and cost is a business decision: administrators only.
+  // Money and the public door are business decisions: administrators only.
   if (admin) {
-    paths.push({
-      href: "/plans",
-      label: "Plans",
-      description: "The plans people can hold, their ranks and prices, and what each opens.",
-      staff: true,
-    });
+    paths.push(
+      {
+        href: "/manage/reports/subscribers",
+        staff: true,
+        group: "Reports",
+        label: "Subscribers",
+        description: "Who is paying, month by month.",
+      },
+      {
+        href: "/manage/billing",
+        staff: true,
+        group: "Business",
+        label: "Billing",
+        description: "Plans and prices, the PayPal connection and the grace period.",
+      },
+      {
+        href: "/manage/settings",
+        staff: true,
+        group: "Business",
+        label: "Settings",
+        description: "Whether people can create their own account.",
+      }
+    );
   }
 
   /*
@@ -133,7 +156,10 @@ async function armoryAccount(): Promise<{ name: string; items: Path[] } | null> 
   try {
     const [me, paths] = await Promise.all([getMe(), pathsFor()]);
     const own = paths.filter((path) => !path.staff && !path.href.startsWith("/castle"));
-    const staff = paths.filter((path) => path.staff);
+    // The staff pages have their own sidebar, so the menu offers one way in.
+    const staff: Path[] = paths.some((path) => path.staff)
+      ? [{ href: "/manage", label: "Manage", description: "People, content, reports and billing.", staff: true }]
+      : [];
     const account: Path = { href: "/account", label: "Account", description: "Your username and password, and your colours." };
     return { name: me.display_name || "Account", items: [...own, account, ...staff] };
   } catch {

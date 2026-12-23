@@ -180,7 +180,7 @@ export default function NodeRow({
             the height of the tree to answer a question asked of one item.
           */}
           <Link
-            href={`/builder/nodes/${node.id}`}
+            href={`/manage/builder/nodes/${node.id}`}
             title={authorshipText(node) || undefined}
             className={cn("hover:text-brand-800 hover:underline", TITLE_STYLES[node.type])}
           >

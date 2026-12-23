@@ -53,13 +53,13 @@ export default async function SubscribersReportPage() {
   const planIds = Array.from(new Set(report.months.flatMap((m) => Object.keys(m.by_plan))));
 
   return (
-    <PageShell code="P30" wide>
+    <PageShell code="P30" manage="/manage/reports/subscribers" wide>
       <PageHeading
         eyebrow="Administration"
         title="Subscribers"
         intro="People holding a plan at the end of each month. A plan counts until its end date passes."
         actions={
-          <Button variant="outline" nativeButton={false} render={<a href="/reports/subscribers/csv" download />}>
+          <Button variant="outline" nativeButton={false} render={<a href="/manage/reports/subscribers/csv" download />}>
             Download CSV
           </Button>
         }
@@ -120,7 +120,7 @@ export default async function SubscribersReportPage() {
       )}
 
       <p className="mt-6 text-sm">
-        <Link href="/plans" className="text-zinc-700 underline">
+        <Link href="/manage/billing" className="text-zinc-700 underline">
           Back to Plans
         </Link>
       </p>

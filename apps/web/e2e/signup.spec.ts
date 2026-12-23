@@ -31,12 +31,12 @@ test.describe("Signing up for an account", () => {
     await expect(page.getByRole("link", { name: /Create an account/ })).toHaveCount(0);
   });
 
-  test("an administrator opens it from Plans, and it can be closed again", async ({ page }) => {
+  test("an administrator opens it from Settings, and it can be closed again", async ({ page }) => {
     await wordpress.setSignupOpen(false);
     await signIn(page, people.administrator);
     await expect(page).toHaveURL(/\/$/);
 
-    await page.goto("/plans");
+    await page.goto("/manage/settings");
     await page.getByRole("button", { name: "Open sign-up" }).click();
     await expect(page.getByRole("button", { name: "Close sign-up" })).toBeVisible();
 

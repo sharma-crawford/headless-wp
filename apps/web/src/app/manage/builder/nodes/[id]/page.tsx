@@ -29,7 +29,7 @@ import { getNode } from "@/lib/wordpress";
 
 export default async function BuilderNodePage({
   params,
-}: PageProps<"/builder/nodes/[id]">) {
+}: PageProps<"/manage/builder/nodes/[id]">) {
   if (!(await isAuthenticated())) {
     redirect("/login");
   }
@@ -54,15 +54,15 @@ export default async function BuilderNodePage({
   const isDraft = node.status !== "publish" && !held;
 
   return (
-    <PageShell code="P11" wide>
+    <PageShell code="P11" manage="/manage/builder" wide>
       <Breadcrumbs
         trail={[
-          { label: "Build", href: "/builder" },
+          { label: "Build", href: "/manage/builder" },
           ...(node.program
             ? [
                 {
                   label: node.program.title,
-                  href: `/builder/programs/${node.program.id}`,
+                  href: `/manage/builder/programs/${node.program.id}`,
                 },
               ]
             : []),
@@ -214,7 +214,7 @@ export default async function BuilderNodePage({
                     <dt className="text-xs text-zinc-500">Programme</dt>
                     <dd>
                       <Link
-                        href={`/builder/programs/${node.program.id}`}
+                        href={`/manage/builder/programs/${node.program.id}`}
                         className="font-medium text-brand-700 hover:underline"
                       >
                         {decodeEntities(node.program.title)}
@@ -227,7 +227,7 @@ export default async function BuilderNodePage({
                     <dt className="text-xs text-zinc-500">Inside</dt>
                     <dd>
                       <Link
-                        href={`/builder/nodes/${node.parent.id}`}
+                        href={`/manage/builder/nodes/${node.parent.id}`}
                         className="font-medium text-brand-700 hover:underline"
                       >
                         {decodeEntities(node.parent.title)}
@@ -242,7 +242,7 @@ export default async function BuilderNodePage({
                   variant="outline"
                   className="mt-4 w-full"
                   nativeButton={false}
-                  render={<Link href={`/builder/programs/${node.program.id}`} />}
+                  render={<Link href={`/manage/builder/programs/${node.program.id}`} />}
                 >
                   Back to the programme
                 </Button>

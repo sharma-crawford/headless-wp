@@ -32,7 +32,7 @@ async function setRoleAction(
   try {
     const person = await setPersonRole(id, role);
 
-    revalidatePath("/people");
+    revalidatePath("/manage/people");
 
     return { changed: { name: person.name, role: person.role_label } };
   } catch (error) {

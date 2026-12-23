@@ -1,6 +1,6 @@
 # Subscribers by month
 
-Plans → **Subscribers by month** (administrators only). **Download CSV** gives the same table.
+Manage → Reports → **Subscribers** (administrators only). **Download CSV** gives the same table.
 
 ## What a number means
 

@@ -8,7 +8,7 @@ import { WordPress } from "./support/wordpress";
 test.describe("Who has an account", () => {
   test("a participant cannot see the list", async ({ page }) => {
     await signIn(page, people.participant);
-    await page.goto("/people");
+    await page.goto("/manage/people");
 
     await expect(
       page.getByText("You do not have access to this list")
@@ -17,7 +17,7 @@ test.describe("Who has an account", () => {
 
   test("an instructor can read it and cannot act on it", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/people");
+    await page.goto("/manage/people");
 
     await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
     await expect(page.getByRole("table")).toContainText("CLE Instructor");
@@ -36,7 +36,7 @@ test.describe("Who has an account", () => {
     page,
   }) => {
     await signIn(page, people.administrator);
-    await page.goto("/people");
+    await page.goto("/manage/people");
 
     await expect(
       page.getByRole("button", { name: "Change" }).first()
@@ -70,7 +70,7 @@ test.describe("Changing what someone may do", () => {
 
   test("an administrator promotes and is told it took", async ({ page }) => {
     await signIn(page, people.administrator);
-    await page.goto("/people");
+    await page.goto("/manage/people");
 
     const row = page.getByRole("row").filter({ hasText: subject });
 
@@ -86,16 +86,18 @@ test.describe("Changing what someone may do", () => {
 test.describe("Where People is offered", () => {
   test("to staff", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/reports");
+    await page.goto("/manage/reports");
 
     const menu = await openAccountMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "People" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Manage" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Manage" }).getByRole("link", { name: "People" })).toBeVisible();
   });
 
   test("and not to a participant", async ({ page }) => {
     await signIn(page, people.participant);
 
     const menu = await openAccountMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "People" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Manage" })).toHaveCount(0);
   });
 });

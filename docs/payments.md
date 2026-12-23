@@ -6,7 +6,7 @@ before touching live.
 ## How it behaves
 
 - A plan is sold as a **PayPal subscription plan**. You make that in PayPal, then
-  paste its id (`P-...`) on the plan in the Armory (Plans → the plan → "PayPal plan id").
+  paste its id (`P-...`) on the plan in the Armory (Manage → Billing → the plan → "PayPal plan id").
   A plan with no id is not sold online; it still works by assigning it on People.
 - A subscriber presses **Subscribe with PayPal**, approves at PayPal, and is sent back
   to **Billing**. Nothing is charged until they approve there.
@@ -14,7 +14,7 @@ before touching live.
   moving: **next charge date + grace days**.
 - **Missed payment:** access is not cut on the day. They keep it for the **grace
   period** past the date the payment was due. Default **14 days**. Change it under
-  Plans → Payments. A new value applies from each person's next payment.
+  Manage → Billing → Payments. A new value applies from each person's next payment.
 - **Cancelled by the subscriber:** access runs to the end of what they paid for, no
   grace (cancelling is a choice).
 - **Refunds are made by a person in PayPal.** The Armory never refunds. Decide the
@@ -29,14 +29,14 @@ another plan. Changing plan mid-subscription is not built.
    **app** to get a **Client ID** and **Secret**.
 2. Create a **product** and one **subscription plan** per Armory plan (price, monthly
    or yearly). Copy each plan's id.
-3. Create a **webhook** pointing at the address shown under Plans → Payments
+3. Create a **webhook** pointing at the address shown under Manage → Billing → Payments
    (`.../wp-json/platform-cle/v1/billing/webhook`), subscribed to:
    - Billing subscription: activated, updated, re-activated, cancelled, suspended, expired, payment failed
    - Payment sale: completed
 
    Copy the **Webhook ID**.
 4. Put the credentials in `wp-config.php` on the WordPress host. **Never** in the
-   repo, the Plans screen or chat:
+   repo, the Billing screen or chat:
 
    ```php
    define( 'PCLE_PAYPAL_CLIENT_ID',  '...' );
@@ -44,7 +44,7 @@ another plan. Changing plan mid-subscription is not built.
    define( 'PCLE_PAYPAL_WEBHOOK_ID', '...' );
    define( 'PCLE_PAYPAL_MODE',       'sandbox' ); // 'live' only when going live
    ```
-5. Plans → Payments should now say **connected (sandbox)** and webhook **ready**.
+5. Manage → Billing → Payments should now say **connected (sandbox)** and webhook **ready**.
    That only means the settings exist. Press **Test connection**: it asks PayPal and
    shows each answer: whether the Client ID and Secret are accepted, whether each
    plan id saved on a plan exists and is ACTIVE, and whether the webhook points at

@@ -40,17 +40,17 @@ test.describe("Video transcripts", () => {
     await signIn(page, people.instructor);
     await expect(page).toHaveURL(/\/$/);
 
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
     await expect(page.getByText(/1 video has no transcript/)).toBeVisible();
 
-    await page.goto(`/builder/nodes/${video.id}`);
+    await page.goto(`/manage/builder/nodes/${video.id}`);
     await expect(page.getByText(/has a video and no transcript yet/)).toBeVisible();
 
     await page.getByLabel("Transcript", { exact: true }).fill("Welcome to the course.\n\nToday: the writ.");
     await page.getByRole("button", { name: "Save transcript" }).click();
     await expect(page.getByLabel("Transcript", { exact: true })).toHaveValue(/Today: the writ\./);
 
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
     await expect(page.getByText(/Every video has a transcript/)).toBeVisible();
   });
 
