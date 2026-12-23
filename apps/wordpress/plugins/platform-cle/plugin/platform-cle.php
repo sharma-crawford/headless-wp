@@ -67,6 +67,7 @@ require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/paypal.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/plan-events.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/backup.php';
 require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/demo-data.php';
+require_once PLATFORM_CLE_PLUGIN_DIR . 'includes/no-cache.php';
 
 /*
  * --------------------------------------------------------------------------

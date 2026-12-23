@@ -5178,6 +5178,21 @@ pcle_ok( $cs_columns() > $cs_plain, 'with the CSV columns' );
 wp_delete_post( $cs_program, true );
 
 /* ------------------------------------------------------------------ */
+/* The API is never cached                                            */
+/* ------------------------------------------------------------------ */
+echo "\n# No caching on the API\n";
+
+$nc_header = static function ( $route ) {
+	$request  = new WP_REST_Request( 'GET', $route );
+	$response = apply_filters( 'rest_post_dispatch', rest_ensure_response( array() ), rest_get_server(), $request );
+	return (string) ( $response->get_headers()['Cache-Control'] ?? '' );
+};
+
+pcle_ok( str_contains( $nc_header( '/platform-cle/v1/signup-settings' ), 'no-store' ), 'the sign-up setting is not to be stored' );
+pcle_ok( str_contains( $nc_header( '/platform-cle/v1/plans' ), 'no-store' ), 'nor are the plans' );
+pcle_eq( $nc_header( '/wp/v2/posts' ), '', 'other APIs on the site are left alone' );
+
+/* ------------------------------------------------------------------ */
 /* Teardown                                                           */
 /* ------------------------------------------------------------------ */
 pcle_smoke_teardown();
