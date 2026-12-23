@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Plans and pricing · The Armory",
-  description: "Choose the plan that fits your practice: live webinars, courses and CLE credit.",
+  description: "Choose the plan that fits your practice: live webinars and courses.",
 };
 
 /**

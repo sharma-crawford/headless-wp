@@ -85,12 +85,14 @@ function pcle_program_checklist( $program_id ) {
 		'node_id' => $untranscribed ? (int) $untranscribed[0]->ID : 0,
 	);
 
-	$items[] = array(
-		'key'     => 'credits',
-		'label'   => __( 'Credit hours entered', 'platform-cle' ),
-		'done'    => pcle_has_credit_hours( $program_id ),
-		'node_id' => 0,
-	);
+	if ( pcle_cle_applies( $program_id ) ) {
+		$items[] = array(
+			'key'     => 'credits',
+			'label'   => __( 'Credit hours entered', 'platform-cle' ),
+			'done'    => pcle_has_credit_hours( $program_id ),
+			'node_id' => 0,
+		);
+	}
 
 	$empty_quiz = array_values( array_filter( $quizzes, fn( $q ) => 0 === count( pcle_get_quiz_questions( $q->ID ) ) ) );
 	$items[]    = array(

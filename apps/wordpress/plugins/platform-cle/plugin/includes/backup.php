@@ -112,6 +112,7 @@ function pcle_backup_export_node( $post ) {
 	switch ( $post->post_type ) {
 		case 'pcle_program':
 			$node['credits']        = pcle_get_credit_hours( $post->ID );
+			$node['cle']            = pcle_cle_applies( $post->ID );
 			$node['program_format'] = pcle_get_program_format( $post->ID );
 			break;
 
@@ -377,6 +378,11 @@ function pcle_backup_restore_node( $node, $parent_id, $order, &$created ) {
 
 	switch ( $type ) {
 		case 'pcle_program':
+			// Backups made before the switch leave it to be read from the hours.
+			if ( isset( $node['cle'] ) ) {
+				update_post_meta( $post_id, PCLE_CLE_APPLIES_META, $node['cle'] ? '1' : '0' );
+			}
+
 			foreach ( (array) ( $node['credits'] ?? array() ) as $code => $hours ) {
 				if ( isset( pcle_jurisdictions()[ $code ] ) && pcle_sanitize_credit_hours( $hours ) > 0 ) {
 					update_post_meta( $post_id, pcle_credit_hours_meta_key( $code ), pcle_sanitize_credit_hours( $hours ) );

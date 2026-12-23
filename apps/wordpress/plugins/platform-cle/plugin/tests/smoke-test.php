@@ -858,7 +858,13 @@ pcle_ok( false !== strpos( $issued, 'KS-TEST' ), 'an issuable certificate prints
 
 // A programme with no hours stays blocked even with full accreditation:
 // hours are what the credit claim rests on.
-pcle_ok( count( pcle_certificate_blockers( $prog_b ) ) > 0, 'a programme with no approved hours stays blocked' );
+update_post_meta( $prog_b, PCLE_CLE_APPLIES_META, '1' );
+pcle_ok( count( pcle_certificate_blockers( $prog_b ) ) > 0, 'a CLE programme with no approved hours stays blocked' );
+update_post_meta( $prog_b, PCLE_CLE_APPLIES_META, '0' );
+pcle_eq( pcle_certificate_blockers( $prog_b ), array(), 'without CLE, provider and signatory are enough' );
+$plain = pcle_render_certificate( $prog_b, $student );
+pcle_ok( false === strpos( $plain, 'credit hours' ) && false === strpos( $plain, 'legal education' ), 'and the certificate says nothing about credit' );
+delete_post_meta( $prog_b, PCLE_CLE_APPLIES_META );
 
 remove_filter( 'pcle_certificate_accreditation', $fake_accreditation );
 pcle_eq( pcle_certificate_is_issuable( $prog_a ), false, 'removing the accreditation blocks issuing again' );
@@ -4089,7 +4095,10 @@ $checklist = function ( $program ) {
 $glance_prog     = pcle_make_post( 'pcle_program', 'TEST Glance Programme' );
 $created_posts[] = $glance_prog;
 $items           = $checklist( $glance_prog );
-pcle_eq( array_keys( $items ), array( 'summary', 'content', 'transcripts', 'credits', 'quizzes', 'drafts', 'cover' ), 'the checklist has its seven lines, in order' );
+pcle_eq( array_keys( $items ), array( 'summary', 'content', 'transcripts', 'quizzes', 'drafts', 'cover' ), 'without CLE credit the checklist says nothing about hours' );
+update_post_meta( $glance_prog, PCLE_CLE_APPLIES_META, '1' );
+pcle_eq( array_keys( $checklist( $glance_prog ) ), array( 'summary', 'content', 'transcripts', 'credits', 'quizzes', 'drafts', 'cover' ), 'with it, hours are the fourth of seven' );
+delete_post_meta( $glance_prog, PCLE_CLE_APPLIES_META );
 pcle_ok( ! $items['summary']['done'], 'an empty programme has no summary' );
 pcle_ok( ! $items['content']['done'], 'nor any module' );
 
@@ -4111,7 +4120,7 @@ pcle_ok( ! $items['drafts']['done'], 'a draft inside is flagged' );
 pcle_eq( $items['drafts']['node_id'], $glance_module, 'and named too' );
 
 $glance_tree = pcle_authoring_call( $admin, 'GET', "/platform-cle/v1/authoring/programs/{$glance_prog}/tree" )->get_data();
-pcle_eq( count( $glance_tree['checklist'] ), 7, 'the builder\'s tree carries the checklist' );
+pcle_eq( count( $glance_tree['checklist'] ), 6, 'the builder\'s tree carries the checklist' );
 pcle_eq( $glance_tree['cohort'], array( 'participants' => 0, 'percent' => 0 ), 'and an empty cohort' );
 
 $listed = wp_list_filter( pcle_authoring_call( $admin, 'GET', '/platform-cle/v1/authoring/programs' )->get_data()['programs'], array( 'id' => $glance_prog ) );
@@ -5140,6 +5149,33 @@ if ( null === $bt_plans ) {
 } else {
 	update_option( PCLE_PLANS_OPTION, $bt_plans );
 }
+
+/* ------------------------------------------------------------------ */
+/* The CLE credit switch                                              */
+/* ------------------------------------------------------------------ */
+echo "\n# CLE credit switch\n";
+
+$cs_program = wp_insert_post( array( 'post_type' => 'pcle_program', 'post_title' => 'Smoke CLE switch', 'post_status' => 'publish' ) );
+$cs_columns = static fn() => count( pcle_get_program_report_csv( $cs_program )[0] );
+$cs_blockers = static fn() => implode( ' ', pcle_certificate_blockers( $cs_program ) );
+
+pcle_ok( ! pcle_cle_applies( $cs_program ), 'a new programme carries no CLE credit' );
+pcle_eq( pcle_rest_shape_credit_hours( $cs_program ), array(), 'so the API states none' );
+pcle_ok( ! str_contains( $cs_blockers(), 'credit hours' ) && ! str_contains( $cs_blockers(), 'bar provider' ), 'its certificate asks for no hours or bar numbers' );
+$cs_plain = $cs_columns();
+
+update_post_meta( $cs_program, pcle_credit_hours_meta_key( 'ks' ), 2.0 );
+pcle_ok( pcle_cle_applies( $cs_program ), 'hours entered before the switch existed count as on' );
+
+pcle_authoring_call( $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/$cs_program", array( 'cle' => false ) );
+pcle_ok( ! pcle_cle_applies( $cs_program ) && ! pcle_has_credit_hours( $cs_program ), 'switched off, the hours count for nothing' );
+pcle_eq( pcle_get_credit_hours( $cs_program )['ks'], 2.0, 'and are kept' );
+pcle_eq( $cs_columns(), $cs_plain, 'the CSV has no credit columns' );
+
+pcle_authoring_call( $admin, 'PATCH', "/platform-cle/v1/authoring/nodes/$cs_program", array( 'cle' => true ) );
+pcle_ok( pcle_has_credit_hours( $cs_program ), 'switched on, they are back' );
+pcle_ok( $cs_columns() > $cs_plain, 'with the CSV columns' );
+wp_delete_post( $cs_program, true );
 
 /* ------------------------------------------------------------------ */
 /* The API is never cached                                            */

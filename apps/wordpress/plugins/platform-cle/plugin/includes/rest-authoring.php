@@ -300,6 +300,7 @@ function pcle_authoring_shape_node( $post ) {
 		$node['format']  = pcle_get_program_format( $post->ID );
 		$node['room_theme'] = pcle_get_room_theme( $post->ID );
 		$node['self_completion'] = (bool) get_post_meta( $post->ID, PCLE_SELF_COMPLETION_META, true );
+		$node['cle']     = pcle_cle_applies( $post->ID );
 	}
 
 	return $node;
@@ -962,7 +963,7 @@ function pcle_authoring_update_node( $request ) {
 		 * recolouring a programme should not make it "last edited" by
 		 * whoever chose the colour.
 		 */
-		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'release_at', 'transcript', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits' );
+		$fields = array( 'title', 'excerpt', 'body', 'content', 'status', 'release_at', 'transcript', 'format', 'room_theme', 'self_completion', 'starts_at', 'duration', 'join_url', 'live', 'topics', 'cover', 'access', 'questions', 'pass_mark', 'gates_completion', 'study_mode', 'credits', 'cle' );
 
 		if ( ! array_filter( $fields, fn( $field ) => null !== $request[ $field ] ) ) {
 			return rest_ensure_response( pcle_authoring_shape_node( get_post( $id ) ) );
@@ -1009,6 +1010,10 @@ function pcle_authoring_update_node( $request ) {
 
 	if ( null !== $request['status'] && 'pcle_program' === get_post_type( $id ) ) {
 		pcle_sync_webinar_status( $id );
+	}
+
+	if ( null !== $request['cle'] && 'pcle_program' === get_post_type( $id ) ) {
+		update_post_meta( $id, PCLE_CLE_APPLIES_META, rest_sanitize_boolean( $request['cle'] ) ? '1' : '0' );
 	}
 
 	if ( null !== $request['credits'] && 'pcle_program' === get_post_type( $id ) ) {

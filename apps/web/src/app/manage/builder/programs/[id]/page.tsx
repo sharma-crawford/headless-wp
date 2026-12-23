@@ -21,6 +21,7 @@ import {
   createNodeAction,
   saveCoverAction,
   saveCreditsAction,
+  setCleAction,
   saveLiveAction,
   saveTopicsAction,
   setFormatAction,
@@ -251,7 +252,7 @@ export default async function BuilderProgramPage({
             <>
               <FormatSection programmeId={tree.id} isWebinar={isWebinar} />
               {!isWebinar && <RoomSection programmeId={tree.id} theme={tree.room_theme ?? "default"} />}
-              <CreditsSection programmeId={tree.id} credits={tree.credits ?? []} />
+              <CreditsSection programmeId={tree.id} applies={tree.cle ?? false} credits={tree.credits ?? []} />
               <ProgressSection programmeId={tree.id} open={tree.self_completion ?? false} hasCredit={(tree.credits ?? []).some((credit) => credit.hours > 0)} />
               <CatalogueListing
                 programmeId={tree.id}
@@ -484,7 +485,7 @@ function ProgressSection({
   return (
     <Section
       title="Progress"
-      intro="By default your instructors mark a participant's modules complete, which is what a credit record rests on. For a self-study programme, learners can mark their own."
+      intro="By default your instructors mark a participant's modules complete. For a self-study programme, learners can mark their own."
     >
       {hasCredit ? (
         <p className="text-sm text-zinc-600">
@@ -541,16 +542,32 @@ function RoomSection({ programmeId, theme }: { programmeId: number; theme: strin
  */
 function CreditsSection({
   programmeId,
+  applies,
   credits,
 }: {
   programmeId: number;
+  applies: boolean;
   credits: NonNullable<TreeNode["credits"]>;
 }) {
   return (
     <Section
-      title="CLE credit hours"
-      intro="Approved hours per jurisdiction, in quarter-hour steps. Leave blank where the programme is not accredited."
+      title="CLE credit"
+      intro="Most programmes carry none. Turn this on only for an accredited one; off, nothing about credit is shown anywhere."
     >
+      <ActionForm action={setCleAction} className="flex flex-wrap items-center gap-3">
+        <input type="hidden" name="id" value={programmeId} />
+        <label className="flex items-center gap-2 text-sm text-zinc-700">
+          <input key={String(applies)} type="checkbox" name="cle" defaultChecked={applies} className="size-4 rounded border-zinc-300" />
+          CLE credit applies to this programme
+        </label>
+        <Button type="submit">Save CLE setting</Button>
+      </ActionForm>
+
+      {applies && (
+        <>
+      <p className="mt-5 mb-3 text-sm text-zinc-600">
+        Approved hours per jurisdiction, in quarter-hour steps. Leave blank where the programme is not accredited.
+      </p>
       <ActionForm action={saveCreditsAction} className="flex flex-wrap items-end gap-4">
         <input type="hidden" name="id" value={programmeId} />
 
@@ -577,6 +594,8 @@ function CreditsSection({
 
         <Button type="submit">Save hours</Button>
       </ActionForm>
+        </>
+      )}
     </Section>
   );
 }
