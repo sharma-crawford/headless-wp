@@ -46,7 +46,7 @@ test.describe("Scheduled release", () => {
     await signIn(page, people.instructor);
     // Signing in lands on the front door; go on only once it has, or its redirect can land after us.
     await expect(page).toHaveURL(/\/$/);
-    await page.goto(`/builder/nodes/${held.id}`);
+    await page.goto(`/manage/builder/nodes/${held.id}`);
 
     // A date three days out, in the form's own "site clock" format.
     const when = new Date(Date.now() + 3 * 24 * 3600 * 1000);
@@ -84,7 +84,7 @@ test.describe("Scheduled release", () => {
     await signIn(page, people.instructor);
     // Signing in lands on the front door; go on only once it has, or its redirect can land after us.
     await expect(page).toHaveURL(/\/$/);
-    await page.goto(`/builder/nodes/${held.id}`);
+    await page.goto(`/manage/builder/nodes/${held.id}`);
     await page.getByRole("button", { name: "Open now" }).click();
     await expect(page.getByRole("button", { name: "Hold until this date" })).toBeVisible();
 

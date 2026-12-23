@@ -42,7 +42,7 @@ function CompletionNote({ module }: { module: ParticipantModule }) {
 
 export default async function ParticipantProgressPage({
   params,
-}: PageProps<"/reports/[id]/participants/[userId]">) {
+}: PageProps<"/manage/reports/[id]/participants/[userId]">) {
   if (!(await isAuthenticated())) {
     redirect("/login");
   }
@@ -67,11 +67,11 @@ export default async function ParticipantProgressPage({
     : "Report";
 
   return (
-    <PageShell code="P14">
+    <PageShell code="P14" manage="/manage/reports">
       <Breadcrumbs
         trail={[
-          { label: "Reports", href: "/reports" },
-          { label: programTitle, href: `/reports/${programId}` },
+          { label: "Reports", href: "/manage/reports" },
+          { label: programTitle, href: `/manage/reports/${programId}` },
           { label: data.participant.name },
         ]}
       />

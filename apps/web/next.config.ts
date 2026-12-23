@@ -59,6 +59,18 @@ const nextConfig: NextConfig = {
     BUILD_TIME: new Date().toISOString(),
   },
 
+  /* The staff pages moved under /manage; old links and bookmarks still work. */
+  async redirects() {
+    return [
+      ...["people", "builder", "reports", "colours"].map((page) => ({
+        source: `/${page}/:path*`,
+        destination: `/manage/${page}/:path*`,
+        permanent: false,
+      })),
+      { source: "/plans", destination: "/manage/billing", permanent: false },
+    ];
+  },
+
   experimental: {
     serverActions: {
       /*

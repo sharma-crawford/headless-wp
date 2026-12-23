@@ -59,7 +59,7 @@ function ParticipantRow({
           </span>
           <span>
             <Link
-              href={`/reports/${programId}/participants/${row.id}`}
+              href={`/manage/reports/${programId}/participants/${row.id}`}
               className="font-medium text-zinc-900 underline-offset-2 hover:text-brand-800 hover:underline"
             >
               {row.name}
@@ -145,7 +145,7 @@ function ParticipantRow({
 
 export default async function ProgramReportPage({
   params,
-}: PageProps<"/reports/[id]">) {
+}: PageProps<"/manage/reports/[id]">) {
   if (!(await isAuthenticated())) {
     redirect("/login");
   }
@@ -186,9 +186,9 @@ export default async function ProgramReportPage({
   const outstanding = report.participants.reduce((total, row) => total + row.required_outstanding, 0);
 
   return (
-    <PageShell code="P13" wide>
+    <PageShell code="P13" manage="/manage/reports" wide>
       <Breadcrumbs
-        trail={[{ label: "Reports", href: "/reports" }, { label: title }]}
+        trail={[{ label: "Reports", href: "/manage/reports" }, { label: title }]}
       />
 
       <div className="mt-4 flex flex-wrap items-end gap-4 border-b border-zinc-200 pb-6">
@@ -223,7 +223,7 @@ export default async function ProgramReportPage({
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link href={`/builder/programs/${id}`} />}
+            render={<Link href={`/manage/builder/programs/${id}`} />}
           >
             Open in builder
           </Button>
@@ -239,7 +239,7 @@ export default async function ProgramReportPage({
           <Button
             variant="outline"
             nativeButton={false}
-            render={<a href={`/reports/${id}/csv`} />}
+            render={<a href={`/manage/reports/${id}/csv`} />}
           >
             Download CSV
           </Button>

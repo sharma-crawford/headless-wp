@@ -116,7 +116,7 @@ test.describe("Search, certificates and plan holders", () => {
   test("a plan holder is in the cohort report, as holding a plan, with nothing to remove", async ({ page }) => {
     await signIn(page, people.instructor);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
 
     const row = page.getByRole("row").filter({ hasText: holder.username });
     await expect(row).toBeVisible();

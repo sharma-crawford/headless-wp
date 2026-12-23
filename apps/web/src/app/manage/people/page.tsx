@@ -45,7 +45,7 @@ export default async function PeoplePage() {
   }
 
   return (
-    <PageShell code="P8" wide>
+    <PageShell code="P8" manage="/manage/people" wide>
       <PageHeading
         eyebrow="Administration"
         title="People"

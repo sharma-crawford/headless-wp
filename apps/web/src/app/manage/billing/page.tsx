@@ -11,20 +11,19 @@ import PageShell from "@/components/page-shell";
 import PlanForm from "@/components/plans/plan-form";
 import { isAuthenticated } from "@/lib/auth";
 import type { Plan } from "@/lib/types";
-import { WordPressApiError, getBillingSettings, getMe, getPlans, getSignupOpen } from "@/lib/wordpress";
+import { WordPressApiError, getBillingSettings, getMe, getPlans } from "@/lib/wordpress";
 import BillingSettingsCard from "@/components/plans/billing-settings";
-import SignupSwitch from "@/components/plans/signup-switch";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Plans (P20): the tiers an administrator defines.
+ * Billing (P20): the plans an administrator defines, and how they are paid for.
  *
  * Nothing about which plans exist is in the code. They are proposed at
  * meetings and set up here: a name, a rank, a price to show, and what to
  * say about it. A programme's place in them is set on the programme (P10).
  */
-export default async function PlansPage() {
+export default async function BillingPage() {
   if (!(await isAuthenticated())) {
     redirect("/login");
   }
@@ -44,19 +43,18 @@ export default async function PlansPage() {
     return renderAccessError(error);
   }
 
-  const signupOpen = await getSignupOpen();
   const billingSettings = await getBillingSettings();
   const nextRank = plans.length ? Math.max(...plans.map((plan) => plan.rank)) + 1 : 1;
 
   return (
-    <PageShell code="P20" wide>
+    <PageShell code="P20" manage="/manage/billing" wide>
       <PageHeading
         eyebrow="Administration"
-        title="Plans"
+        title="Billing"
         intro="Ranked tiers: each plan opens every programme at its rank or below. Set a programme's rank on the programme itself."
         actions={
           <span className="flex flex-wrap gap-2">
-            <Button variant="outline" nativeButton={false} render={<Link href="/reports/subscribers" />}>
+            <Button variant="outline" nativeButton={false} render={<Link href="/manage/reports/subscribers" />}>
               Subscribers by month
             </Button>
             <Button variant="outline" nativeButton={false} render={<Link href="/pricing" />}>
@@ -66,7 +64,6 @@ export default async function PlansPage() {
         }
       />
 
-      <SignupSwitch open={signupOpen} />
       <BillingSettingsCard settings={billingSettings} />
 
       {plans.length === 0 ? (

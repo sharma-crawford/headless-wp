@@ -37,7 +37,7 @@ function describe(error: unknown): string {
   return "That change could not be saved. Please try again.";
 }
 
-/** Plans show up on the Plans screen, Pricing, the catalogue and the builder. */
+/** Plans show up on the Billing screen, Pricing, the catalogue and the builder. */
 function refresh() {
   revalidatePath("/", "layout");
 }

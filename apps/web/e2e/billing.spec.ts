@@ -13,7 +13,7 @@ test.describe("Payments", () => {
   test("an administrator sets the grace period, and it is still there on reload", async ({ page }) => {
     await signIn(page, people.administrator);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto("/plans");
+    await page.goto("/manage/billing");
 
     await expect(page.getByRole("heading", { name: "Payments (PayPal)" })).toBeVisible();
     const days = page.getByLabel("Grace period, in days");
@@ -34,7 +34,7 @@ test.describe("Payments", () => {
   test("a PayPal plan id that is not one is refused in plain words", async ({ page }) => {
     await signIn(page, people.administrator);
     await expect(page).toHaveURL(/\/$/);
-    await page.goto("/plans");
+    await page.goto("/manage/billing");
 
     const form = page.locator("section", { hasText: "New plan" });
     await form.getByLabel("Name").fill("E2E Bad PayPal");

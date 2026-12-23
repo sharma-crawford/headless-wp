@@ -54,7 +54,7 @@ test.describe("Colours", () => {
 
   test("a programme's colour reaches everything inside it", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await choose(page, programme.title, "Teal strong");
 
@@ -68,7 +68,7 @@ test.describe("Colours", () => {
 
   test("an item can have its own colour, and give it back", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await choose(page, unit.title, "Plum soft");
 
@@ -109,7 +109,7 @@ test.describe("Colour settings", () => {
 
   test("an administrator recolours every Draft badge", async ({ page }) => {
     await signIn(page, people.administrator);
-    await page.goto("/colours");
+    await page.goto("/manage/colours");
 
     const gold = page.getByRole("menuitem", { name: "Gold soft", exact: true });
     await openMenu(page.getByRole("button", { name: /^Colour for “Draft”:/ }), gold);
@@ -122,7 +122,7 @@ test.describe("Colour settings", () => {
     await expect(page.getByRole("button", { name: "Colour for “Draft”: Gold soft" })).toBeVisible();
 
     // The colour reaches every screen from the root layout, the builder included.
-    await page.goto("/builder");
+    await page.goto("/manage/builder");
     const style = await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--state-draft-bg").trim()
     );
@@ -131,7 +131,7 @@ test.describe("Colour settings", () => {
 
   test("an instructor sees the defaults but cannot change them", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto("/colours");
+    await page.goto("/manage/colours");
 
     await expect(page.getByText("Only administrators change these.").first()).toBeVisible();
     await expect(page.getByRole("button", { name: /^Colour for “Draft”:/ })).toBeDisabled();

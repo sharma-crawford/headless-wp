@@ -158,7 +158,7 @@ export default async function ColoursPage() {
   const locked = admin ? undefined : "Only administrators change these.";
 
   return (
-    <PageShell code="P16">
+    <PageShell code="P16" manage="/manage/colours">
       <PageHeading
         eyebrow="Administration"
         title="Colours"
@@ -182,7 +182,7 @@ export default async function ColoursPage() {
               control={
                 <>
                   <Link
-                    href={`/builder/programs/${program.id}`}
+                    href={`/manage/builder/programs/${program.id}`}
                     className="text-sm text-zinc-500 underline-offset-2 hover:underline"
                   >
                     Open in builder

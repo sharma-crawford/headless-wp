@@ -40,10 +40,14 @@ export default async function PricingPage({
 
   const signedIn = await isAuthenticated();
   let held: HeldPlan | null = null;
+  // Staff reach everything already; they are not offered a subscription.
+  let staff = false;
 
   if (signedIn) {
     try {
-      held = (await getMe()).plan;
+      const me = await getMe();
+      held = me.plan;
+      staff = me.can_author || me.is_admin;
     } catch {
       held = null;
     }
@@ -98,6 +102,7 @@ export default async function PricingPage({
                 featured={plan.id === featured}
                 current={held?.id === plan.id}
                 signedIn={signedIn}
+                staff={staff}
               />
             </li>
           ))}
@@ -119,12 +124,14 @@ function PlanCard({
   featured,
   current,
   signedIn,
+  staff,
 }: {
   plan: Plan;
   below: string | null;
   featured: boolean;
   current: boolean;
   signedIn: boolean;
+  staff: boolean;
 }) {
   return (
     <article
@@ -166,6 +173,10 @@ function PlanCard({
         {current ? (
           <span className="flex h-11 items-center justify-center rounded-lg bg-emerald-50 font-semibold text-emerald-800">
             Your current plan
+          </span>
+        ) : staff ? (
+          <span className="flex h-11 items-center justify-center rounded-lg bg-zinc-100 text-sm font-medium text-zinc-600">
+            Staff accounts do not subscribe
           </span>
         ) : signedIn && plan.purchasable ? (
           <form action={subscribeAction}>

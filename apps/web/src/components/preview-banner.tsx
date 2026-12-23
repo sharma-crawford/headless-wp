@@ -27,7 +27,7 @@ export default function PreviewBanner({
       </span>
 
       <Link
-        href={programmeId ? `/builder/programs/${programmeId}` : "/builder"}
+        href={programmeId ? `/manage/builder/programs/${programmeId}` : "/manage/builder"}
         className="ml-auto font-semibold text-brand-300 hover:text-brand-200"
       >
         Leave preview →

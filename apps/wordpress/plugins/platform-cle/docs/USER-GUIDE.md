@@ -20,7 +20,7 @@ There are two authoring surfaces, and they write to the same records:
 
 | | Where | Best for |
 |---|---|---|
-| **The builder** | the app at `/builder` | day-to-day authoring: the whole programme as one tree, add/rename/reorder/publish inline, quiz editing, no WordPress syntax to learn |
+| **The builder** | the app at `/manage/builder` | day-to-day authoring: the whole programme as one tree, add/rename/reorder/publish inline, quiz editing, no WordPress syntax to learn |
 | **wp-admin** | **Platform CLE** in the sidebar | anything the builder does not cover yet, and full block-editor control of a module's body |
 
 Use whichever suits the task — neither locks the other out. Content written in
@@ -174,7 +174,7 @@ automatically would answer it on their behalf.
 
 ## Cohort reports
 
-**Platform CLE → Reports** in wp-admin, or `/reports` in the app.
+**Platform CLE → Reports** in wp-admin, or `/manage/reports` in the app.
 
 For a chosen programme you get, per participant: enrollment, modules completed and
 when, sessions attended, quiz results, and the programme's approved credit hours.

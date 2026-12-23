@@ -70,7 +70,7 @@ async function enrollAction(
     };
   }
 
-  revalidatePath(`/reports/${programId}`);
+  revalidatePath(`/manage/reports/${programId}`);
 
   return { result };
 }
@@ -104,7 +104,7 @@ async function removeParticipantAction(
     };
   }
 
-  revalidatePath(`/reports/${programId}`);
+  revalidatePath(`/manage/reports/${programId}`);
 
   return {};
 }

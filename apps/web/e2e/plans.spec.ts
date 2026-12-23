@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import { people } from "./support/people";
-import { openAccountMenu } from "./support/header";
 import { signIn, signOut } from "./support/session";
 import { literal } from "./support/text";
 import { WordPress } from "./support/wordpress";
@@ -40,7 +39,7 @@ test.describe("Plans", () => {
 
   test("an administrator defines a plan and it is on the Pricing page", async ({ page }) => {
     await signIn(page, people.administrator);
-    await page.goto("/plans");
+    await page.goto("/manage/billing");
 
     const form = page.locator("section", { hasText: "New plan" });
     await form.getByLabel("Name").fill(name);
@@ -66,13 +65,13 @@ test.describe("Plans", () => {
     // An administrator puts the programme in the plan…
     await signOut(page);
     await signIn(page, people.administrator);
-    await page.goto(`/builder/programs/${programme.id}?tab=access`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=access`);
     await page.getByLabel("Included in").selectOption({ label: `${name} and above` });
     await page.getByRole("button", { name: "Save access" }).click();
     await expect(page.getByText(`Access: in ${name} and above`)).toBeVisible();
 
     // …and gives it to the outsider on People.
-    await page.goto("/people");
+    await page.goto("/manage/people");
     const row = page.getByRole("row").filter({ hasText: outsider.username });
     await row.getByLabel(/^Plan for/).selectOption({ label: name });
     await row.getByRole("button", { name: "Save" }).click();
@@ -94,16 +93,14 @@ test.describe("Plans", () => {
   test("an instructor is not offered plans", async ({ page }) => {
     await signIn(page, people.instructor);
 
-    await page.goto("/reports");
-    const menu = await openAccountMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "Plans" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await page.goto("/manage/reports");
+    await expect(page.getByRole("navigation", { name: "Manage" }).getByRole("link", { name: "Billing" })).toHaveCount(0);
 
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
     await expect(page.getByRole("link", { name: "Access", exact: true })).toHaveCount(0);
 
     // Nor by typing the address: the tab is not drawn for them.
-    await page.goto(`/builder/programs/${programme.id}?tab=access`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=access`);
     await expect(page.getByLabel("Included in")).toHaveCount(0);
   });
 });

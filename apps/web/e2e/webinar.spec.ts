@@ -28,7 +28,7 @@ test.describe("Webinars", () => {
   test("an author turns a programme into a webinar", async ({ page }) => {
     await signIn(page, people.instructor);
     // The format is on the programme's Details tab.
-    await page.goto(`/builder/programs/${programme.id}?tab=details`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=details`);
 
     await page.getByRole("button", { name: "Webinar", exact: true }).click();
 
@@ -107,7 +107,7 @@ test.describe("Live sessions on My Training", () => {
 
   test("an author schedules a webinar's live session", async ({ page }) => {
     await signIn(page, people.instructor);
-    await page.goto(`/builder/programs/${programme.id}`);
+    await page.goto(`/manage/builder/programs/${programme.id}`);
 
     await page.getByLabel("Date and time (site timezone)").fill(inThreeDays);
     await page.getByLabel("Length (minutes)").fill("90");

@@ -49,7 +49,7 @@ export default async function ReportsPage() {
     : 0;
 
   return (
-    <PageShell code="P12" wide>
+    <PageShell code="P12" manage="/manage/reports" wide>
       <PageHeading
         eyebrow="Reports"
         title="Reports"
@@ -74,7 +74,7 @@ export default async function ReportsPage() {
             return (
               <li key={program.id} className="border-t border-zinc-100 first:border-t-0">
                 <Link
-                  href={`/reports/${program.id}`}
+                  href={`/manage/reports/${program.id}`}
                   className="group relative flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4 transition hover:bg-zinc-50"
                 >
                   <ColourStrip swatch={program.color} />

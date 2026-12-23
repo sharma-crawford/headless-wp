@@ -37,19 +37,20 @@ pointing at the right thing.
 | P5 | Unit | `/units/:id` | Participants (enrolled) | `app/units/[id]/page.tsx` |
 | P6 | Quiz | `/quizzes/:id` | Participants (enrolled) | `app/quizzes/[id]/page.tsx` |
 | P7 | Your account (incl. My colours) | `/account` | Everyone | `app/account/page.tsx` |
-| P8 | People | `/people` | Authors (changing a role takes an administrator) | `app/people/page.tsx` |
-| P9 | Build | `/builder` | Authors | `app/builder/page.tsx` |
-| P10 | Program builder | `/builder/programs/:id` | Authors | `app/builder/programs/[id]/page.tsx` |
-| P11 | Item editor (module, unit or quiz) | `/builder/nodes/:id` | Authors | `app/builder/nodes/[id]/page.tsx` |
-| P12 | Reports | `/reports` | Authors | `app/reports/page.tsx` |
-| P13 | Program report | `/reports/:id` | Authors | `app/reports/[id]/page.tsx` |
-| P14 | Participant report | `/reports/:id/participants/:userId` | Authors | `app/reports/[id]/participants/[userId]/page.tsx` |
+| P8 | People | `/manage/people` | Authors (changing a role takes an administrator) | `app/manage/people/page.tsx` |
+| P9 | Build | `/manage/builder` | Authors | `app/manage/builder/page.tsx` |
+| P10 | Program builder | `/manage/builder/programs/:id` | Authors | `app/manage/builder/programs/[id]/page.tsx` |
+| P11 | Item editor (module, unit or quiz) | `/manage/builder/nodes/:id` | Authors | `app/manage/builder/nodes/[id]/page.tsx` |
+| P12 | Reports | `/manage/reports` | Authors | `app/manage/reports/page.tsx` |
+| P13 | Program report | `/manage/reports/:id` | Authors | `app/manage/reports/[id]/page.tsx` |
+| P14 | Participant report | `/manage/reports/:id/participants/:userId` | Authors | `app/manage/reports/[id]/participants/[userId]/page.tsx` |
 | P15 | Not allowed | any of the above, when WordPress refuses access | Anyone without access | `components/access-error.tsx` |
-| P16 | Colours | `/colours` | Authors (the defaults and display take an administrator) | `app/colours/page.tsx` |
+| P16 | Colours | `/manage/colours` | Authors (the defaults and display take an administrator) | `app/manage/colours/page.tsx` |
 | P17 | Webinars (retired) | `/webinars` | Redirects to My Training (P2). A webinar is a course in the Library; the live sessions a reader has coming up are on My Training | `app/webinars/page.tsx` |
 | P18 | Catalogue | `/catalogue` | Redirects to the Library, `/castle#list` (P24) | `app/catalogue/page.tsx` |
 | P19 | Catalogue programme | `/catalogue/:id` | Anyone, signed in or not | `app/catalogue/[id]/page.tsx` |
-| P20 | Plans | `/plans` | Administrators | `app/plans/page.tsx` |
+| P20 | Billing (plans, PayPal, grace period) | `/manage/billing` | Administrators | `app/manage/billing/page.tsx` |
+| P30 | Settings (public sign-up) | `/manage/settings` | Administrators | `app/manage/settings/page.tsx` |
 | P21 | Pricing | `/pricing` | Anyone, signed in or not | `app/pricing/page.tsx` |
 | P22 | Not found | any address with nothing at it | Anyone | `app/not-found.tsx` |
 

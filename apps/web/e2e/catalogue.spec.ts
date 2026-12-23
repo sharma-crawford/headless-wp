@@ -64,7 +64,7 @@ test.describe("The public catalogue", () => {
   test("an author's topics and cover are what a stranger sees", async ({ page, browser }) => {
     await signIn(page, people.instructor);
     // Cover and topics are on the programme's Details tab.
-    await page.goto(`/builder/programs/${programme.id}?tab=details`);
+    await page.goto(`/manage/builder/programs/${programme.id}?tab=details`);
 
     await page.getByLabel("Topics").fill(topic);
     await page.getByRole("button", { name: "Save topics" }).click();

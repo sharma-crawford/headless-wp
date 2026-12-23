@@ -67,13 +67,13 @@ test.describe("The path a participant walks", () => {
     const participantId = await wordpress.userId(participantEmail);
 
     await signIn(page, people.instructor);
-    await page.goto(`/reports/${programme.id}`);
+    await page.goto(`/manage/reports/${programme.id}`);
     await page
-      .locator(`a[href="/reports/${programme.id}/participants/${participantId}"]`)
+      .locator(`a[href="/manage/reports/${programme.id}/participants/${participantId}"]`)
       .click();
 
     await expect(page).toHaveURL(
-      new RegExp(`/reports/${programme.id}/participants/${participantId}$`)
+      new RegExp(`/manage/reports/${programme.id}/participants/${participantId}$`)
     );
 
     /*

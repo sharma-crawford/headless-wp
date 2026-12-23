@@ -29,6 +29,7 @@ export default function ArmoryNav({ current, signedIn = false, inCastle = false,
       </a>
       <nav aria-label="Armory navigation">
         <a href={`${base}#courtyard`} aria-current={current === "courtyard" ? "page" : undefined}>Castle</a>
+        <a href="/pricing">Pricing</a>
         {signedIn
           ? (account ? <AccountMenu name={account.name} items={account.items} /> : <a href="/my-training">My Training</a>)
           : <a href="/login">Sign in</a>}
