@@ -300,7 +300,10 @@ function pcle_get_program_report_csv( $program_id ) {
 		__( 'Required quizzes outstanding', 'platform-cle' ),
 	);
 
-	foreach ( pcle_jurisdictions() as $code => $label ) {
+	// Credit columns only for a programme that carries CLE credit.
+	$jurisdictions = pcle_cle_applies( $program_id ) ? pcle_jurisdictions() : array();
+
+	foreach ( $jurisdictions as $code => $label ) {
 		/* translators: %s: jurisdiction name. */
 		$header[] = sprintf( __( '%s credit hours', 'platform-cle' ), $label );
 	}
@@ -328,7 +331,7 @@ function pcle_get_program_report_csv( $program_id ) {
 
 		// The programme's approved hours, repeated per row so each line stands
 		// alone once the file is filed or forwarded.
-		foreach ( pcle_jurisdictions() as $code => $label ) {
+		foreach ( $jurisdictions as $code => $label ) {
 			$line[] = $credits[ $code ] > 0 ? (string) $credits[ $code ] : '';
 		}
 
@@ -441,18 +444,20 @@ function pcle_render_reports_admin_page() {
 	$report  = pcle_get_program_report( $selected );
 	$credits = pcle_get_credit_hours( $selected );
 
-	// Approved hours, stated once, since they belong to the programme rather
-	// than to any participant.
-	echo '<p>';
-	echo '<strong>' . esc_html__( 'Approved credit hours:', 'platform-cle' ) . '</strong> ';
-	$parts = array();
-	foreach ( pcle_jurisdictions() as $code => $label ) {
-		$parts[] = $credits[ $code ] > 0
-			? esc_html( $label . ': ' . number_format_i18n( $credits[ $code ], 2 ) )
-			: esc_html( $label . ': ' . __( 'not accredited', 'platform-cle' ) );
+	if ( pcle_cle_applies( $selected ) ) {
+		// Approved hours, stated once, since they belong to the programme rather
+		// than to any participant.
+		echo '<p>';
+		echo '<strong>' . esc_html__( 'Approved credit hours:', 'platform-cle' ) . '</strong> ';
+		$parts = array();
+		foreach ( pcle_jurisdictions() as $code => $label ) {
+			$parts[] = $credits[ $code ] > 0
+				? esc_html( $label . ': ' . number_format_i18n( $credits[ $code ], 2 ) )
+				: esc_html( $label . ': ' . __( 'not accredited', 'platform-cle' ) );
+		}
+		echo wp_kses_post( implode( ' &nbsp;·&nbsp; ', $parts ) );
+		echo '</p>';
 	}
-	echo wp_kses_post( implode( ' &nbsp;·&nbsp; ', $parts ) );
-	echo '</p>';
 
 	if ( ! $report ) {
 		echo '<p>' . esc_html__( 'Nobody is enrolled in this programme yet.', 'platform-cle' ) . '</p></div>';

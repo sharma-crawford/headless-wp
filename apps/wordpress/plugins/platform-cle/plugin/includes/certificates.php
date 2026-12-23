@@ -83,7 +83,11 @@ function pcle_certificate_blockers( $program_id ) {
 		$blockers[] = __( 'The accredited provider name has not been set.', 'platform-cle' );
 	}
 
-	if ( empty( $accreditation['provider_numbers'] ) ) {
+	// A programme without CLE credit gets a plain certificate of completion:
+	// it names no hours, so it needs no bar numbers.
+	$cle = pcle_cle_applies( $program_id );
+
+	if ( $cle && empty( $accreditation['provider_numbers'] ) ) {
 		$blockers[] = __( 'No bar provider numbers have been recorded.', 'platform-cle' );
 	}
 
@@ -91,7 +95,7 @@ function pcle_certificate_blockers( $program_id ) {
 		$blockers[] = __( 'No authorised signatory has been set.', 'platform-cle' );
 	}
 
-	if ( ! pcle_has_credit_hours( $program_id ) ) {
+	if ( $cle && ! pcle_has_credit_hours( $program_id ) ) {
 		$blockers[] = __( 'This programme has no approved credit hours entered.', 'platform-cle' );
 	}
 
@@ -155,6 +159,7 @@ function pcle_get_certificate_data( $program_id, $user_id ) {
 		'finished'         => $progress['total'] > 0 && $progress['completed'] === $progress['total'],
 		'completed_at'     => $completed_at,
 		'dates_complete'   => $dates_complete,
+		'cle'              => pcle_cle_applies( $program_id ),
 		'credit_hours'     => pcle_get_credit_hours( $program_id ),
 		'attendance'       => pcle_get_program_attendance( $program_id, $user_id ),
 		'accreditation'    => pcle_certificate_accreditation(),
@@ -178,8 +183,10 @@ function pcle_render_certificate( $program_id, $user_id ) {
 	$data     = pcle_get_certificate_data( $program_id, $user_id );
 	$is_draft = ! empty( $data['blockers'] );
 
+	$cle = $data['cle'];
+
 	$title = $is_draft
-		? __( 'DRAFT — not valid for CLE credit', 'platform-cle' )
+		? ( $cle ? __( 'DRAFT — not valid for CLE credit', 'platform-cle' ) : __( 'DRAFT — not valid', 'platform-cle' ) )
 		: __( 'Certificate of Completion', 'platform-cle' );
 
 	ob_start();
@@ -215,9 +222,9 @@ function pcle_render_certificate( $program_id, $user_id ) {
 
 <?php if ( $is_draft ) : ?>
 	<div class="draft-banner">
-		<h2><?php esc_html_e( 'DRAFT — this document is not valid for CLE credit', 'platform-cle' ); ?></h2>
+		<h2><?php echo esc_html( $cle ? __( 'DRAFT — this document is not valid for CLE credit', 'platform-cle' ) : __( 'DRAFT — this document is not valid', 'platform-cle' ) ); ?></h2>
 		<p style="margin:0;font-size:.875rem;">
-			<?php esc_html_e( 'It is a preview of the certificate layout. Do not send it to a participant and do not submit it to a bar. Outstanding:', 'platform-cle' ); ?>
+			<?php esc_html_e( 'It is a preview of the certificate layout. Do not send it to a participant. Outstanding:', 'platform-cle' ); ?>
 		</p>
 		<ul>
 			<?php foreach ( $data['blockers'] as $blocker ) : ?>
@@ -230,7 +237,7 @@ function pcle_render_certificate( $program_id, $user_id ) {
 <div class="sheet">
 	<?php if ( $is_draft ) : ?>
 		<div class="watermark" aria-hidden="true">
-			<span><?php esc_html_e( 'DRAFT', 'platform-cle' ); ?><br /><?php esc_html_e( 'NOT VALID FOR CREDIT', 'platform-cle' ); ?></span>
+			<span><?php esc_html_e( 'DRAFT', 'platform-cle' ); ?><br /><?php echo esc_html( $cle ? __( 'NOT VALID FOR CREDIT', 'platform-cle' ) : __( 'NOT VALID', 'platform-cle' ) ); ?></span>
 		</div>
 	<?php endif; ?>
 
@@ -249,7 +256,7 @@ function pcle_render_certificate( $program_id, $user_id ) {
 	<p class="body"><?php esc_html_e( 'This certifies that', 'platform-cle' ); ?></p>
 	<p class="name"><?php echo esc_html( $data['participant'] ); ?></p>
 	<p class="body">
-		<?php esc_html_e( 'has completed the continuing legal education programme', 'platform-cle' ); ?><br />
+		<?php echo esc_html( $cle ? __( 'has completed the continuing legal education programme', 'platform-cle' ) : __( 'has completed the programme', 'platform-cle' ) ); ?><br />
 		<strong><?php echo esc_html( $data['program'] ); ?></strong>
 	</p>
 
@@ -278,7 +285,7 @@ function pcle_render_certificate( $program_id, $user_id ) {
 				<th scope="row"><?php esc_html_e( 'Live sessions attended', 'platform-cle' ); ?></th>
 				<td><?php echo esc_html( $data['attendance']['attended'] . ' / ' . $data['attendance']['total'] ); ?></td>
 			</tr>
-			<?php foreach ( pcle_jurisdictions() as $code => $label ) : ?>
+			<?php foreach ( $cle ? pcle_jurisdictions() : array() as $code => $label ) : ?>
 				<tr>
 					<th scope="row">
 						<?php

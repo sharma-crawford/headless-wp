@@ -264,6 +264,24 @@ async function createProgramAction(
   return {};
 }
 
+/** Turns CLE credit on or off for a programme. Entered hours are kept. */
+async function setCleAction(_prev: BuilderActionState, formData: FormData): Promise<BuilderActionState> {
+  const id = readId(formData.get("id"));
+
+  if (!id) {
+    return { error: "That programme could not be identified." };
+  }
+
+  try {
+    await updateNode(id, { cle: formData.get("cle") === "on" });
+  } catch (error) {
+    return { error: describe(error) };
+  }
+
+  refresh();
+  return {};
+}
+
 /**
  * Sets the approved credit hours for a programme.
  *
@@ -871,6 +889,7 @@ export {
   saveBodyAction,
   saveCoverAction,
   saveCreditsAction,
+  setCleAction,
   saveLiveAction,
   saveTopicsAction,
   setFormatAction,

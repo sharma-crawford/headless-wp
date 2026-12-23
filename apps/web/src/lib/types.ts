@@ -759,6 +759,8 @@ type TreeNode = Authorship & {
   room_theme?: RoomTheme;
   /** Programmes only: learners mark their own modules complete (never with CLE credit hours). */
   self_completion?: boolean;
+  /** Whether CLE credit applies to a programme. Off: nothing about credit is shown. */
+  cle?: boolean;
   /** Events only: minutes. */
   duration?: number;
   /** Events only. */

@@ -201,6 +201,7 @@ export default async function ProgramReportPage({
             The programme's approved hours belong to the programme, not to any
             participant, so they are stated once rather than down a column.
           */}
+          {report.credits.length > 0 && (
           <p className="mt-2 text-sm text-zinc-500">
             {report.credits
               .map((credit) =>
@@ -210,6 +211,7 @@ export default async function ProgramReportPage({
               )
               .join(" · ")}
           </p>
+          )}
         </div>
 
         {/*

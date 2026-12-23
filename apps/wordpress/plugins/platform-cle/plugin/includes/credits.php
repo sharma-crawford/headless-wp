@@ -106,6 +106,30 @@ function pcle_get_credit_hours( $program_id ) {
 	return $hours;
 }
 
+/** Whether a programme carries CLE credit at all: '1' or '0'. */
+const PCLE_CLE_APPLIES_META = '_pcle_cle_applies';
+
+/**
+ * Does CLE credit apply to this programme?
+ *
+ * Off unless someone turns it on: most programmes carry none, and nothing about
+ * credit is shown for them. A programme that never had the switch set but has
+ * hours entered counts as on, so the ones accredited before the switch existed
+ * keep showing what they showed.
+ *
+ * @param int $program_id Programme ID.
+ * @return bool
+ */
+function pcle_cle_applies( $program_id ) {
+	$flag = (string) get_post_meta( (int) $program_id, PCLE_CLE_APPLIES_META, true );
+
+	if ( '' !== $flag ) {
+		return '1' === $flag;
+	}
+
+	return array_sum( pcle_get_credit_hours( $program_id ) ) > 0;
+}
+
 /**
  * Has anyone actually set hours for this programme?
  *
@@ -117,6 +141,11 @@ function pcle_get_credit_hours( $program_id ) {
  * @return bool
  */
 function pcle_has_credit_hours( $program_id ) {
+	// Hours kept on a programme that is switched off count for nothing.
+	if ( ! pcle_cle_applies( $program_id ) ) {
+		return false;
+	}
+
 	foreach ( pcle_get_credit_hours( $program_id ) as $value ) {
 		if ( $value > 0 ) {
 			return true;
@@ -155,7 +184,7 @@ function pcle_sanitize_credit_hours( $value ) {
 function pcle_add_credits_metabox() {
 	add_meta_box(
 		'pcle_credit_hours',
-		__( 'CLE Credit Hours', 'platform-cle' ),
+		__( 'CLE Credit', 'platform-cle' ),
 		'pcle_render_credits_metabox',
 		'pcle_program',
 		'side',
@@ -173,6 +202,12 @@ function pcle_render_credits_metabox( $post ) {
 	$hours = pcle_get_credit_hours( $post->ID );
 
 	wp_nonce_field( 'pcle_save_credit_hours', 'pcle_credit_hours_nonce' );
+
+	printf(
+		'<p><label><input type="checkbox" name="pcle_cle_applies" value="1"%s /> <strong>%s</strong></label></p>',
+		checked( pcle_cle_applies( $post->ID ), true, false ),
+		esc_html__( 'CLE credit applies to this programme', 'platform-cle' )
+	);
 
 	foreach ( pcle_jurisdictions() as $code => $label ) {
 		$field = 'pcle_credit_hours_' . esc_attr( $code );
@@ -219,6 +254,8 @@ function pcle_save_credit_hours( $post_id, $post ) {
 		return;
 	}
 
+	update_post_meta( $post_id, PCLE_CLE_APPLIES_META, empty( $_POST['pcle_cle_applies'] ) ? '0' : '1' );
+
 	foreach ( pcle_jurisdictions() as $code => $label ) {
 		$field = 'pcle_credit_hours_' . $code;
 		$key   = pcle_credit_hours_meta_key( $code );
@@ -249,6 +286,10 @@ add_action( 'save_post', 'pcle_save_credit_hours', 10, 2 );
 function pcle_rest_shape_credit_hours( $program_id ) {
 	$hours = pcle_get_credit_hours( $program_id );
 	$out   = array();
+
+	if ( ! pcle_cle_applies( $program_id ) ) {
+		return $out;
+	}
 
 	foreach ( pcle_jurisdictions() as $code => $label ) {
 		$out[] = array(
