@@ -32,11 +32,11 @@ test.describe("CLE credit", () => {
     await expect(section.getByRole("button", { name: "Save hours" })).toHaveCount(0);
 
     await applies.check();
-    await section.getByRole("button", { name: "Save", exact: true }).click();
+    await section.getByRole("button", { name: "Save CLE setting" }).click();
     await expect(section.getByRole("button", { name: "Save hours" })).toBeVisible();
 
     await applies.uncheck();
-    await section.getByRole("button", { name: "Save", exact: true }).click();
+    await section.getByRole("button", { name: "Save CLE setting" }).click();
     await expect(section.getByRole("button", { name: "Save hours" })).toHaveCount(0);
   });
 });

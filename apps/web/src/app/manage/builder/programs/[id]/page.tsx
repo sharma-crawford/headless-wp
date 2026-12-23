@@ -560,7 +560,7 @@ function CreditsSection({
           <input key={String(applies)} type="checkbox" name="cle" defaultChecked={applies} className="size-4 rounded border-zinc-300" />
           CLE credit applies to this programme
         </label>
-        <Button type="submit">Save</Button>
+        <Button type="submit">Save CLE setting</Button>
       </ActionForm>
 
       {applies && (
